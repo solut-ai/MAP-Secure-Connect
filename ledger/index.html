@@ -411,6 +411,36 @@
       .sheet-msg.ok { color: var(--green); }
       .sheet-msg.busy { color: var(--ink-2); }
 
+      /* ---------- Cap table reconciliation — Reserve facility ---------- */
+      .recon-wrap { border-top: 1px solid var(--line); padding: 16px; }
+      .recon-head { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+      .recon-title { font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+      .recon-sub { color: var(--muted); font-size: 12.5px; margin-top: 4px; max-width: 68ch; line-height: 1.55; }
+      .vsvf-badge { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--magenta-dim); color: var(--magenta); border-radius: 999px; padding: 3px 9px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+      .service-split { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0; }
+      .service-card { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 13px 14px; text-align: left; width: 100%; color: var(--ink); }
+      .service-card:hover { border-color: #3a3a44; }
+      .service-card.active { border-color: var(--magenta); box-shadow: inset 0 0 0 1px var(--magenta); }
+      .service-card strong { display: block; font-size: 13.5px; margin-bottom: 4px; }
+      .service-card span { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+      .service-card .card-tag { display: inline-block; margin-top: 8px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); border: 1px solid var(--line); border-radius: 999px; padding: 2px 7px; }
+      .service-card.active .card-tag { border-color: var(--magenta-dim); color: var(--magenta); }
+      .recon-pane { border: 1px solid var(--line-soft); border-radius: 8px; padding: 14px; background: var(--field); }
+      .recon-pane h3 { margin: 0 0 6px; font-size: 13.5px; }
+      .recon-pane p { margin: 0 0 12px; color: var(--muted); font-size: 12.5px; line-height: 1.55; }
+      .recon-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+      .recon-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
+      .recon-stat { border: 1px solid var(--line-soft); border-radius: 6px; padding: 10px 12px; background: var(--panel-2); }
+      .recon-stat-label { color: var(--muted); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; }
+      .recon-stat-value { font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 3px; overflow-wrap: anywhere; }
+      .recon-stat-value.match { color: var(--green); }
+      .recon-stat-value.variance { color: var(--amber); }
+      .cap-table-wrap { margin-top: 14px; border: 1px solid var(--line-soft); border-radius: 6px; overflow: hidden; background: var(--panel); }
+      @media (max-width: 760px) {
+        .service-split { grid-template-columns: 1fr; }
+        .recon-summary { grid-template-columns: 1fr; }
+      }
+
       footer.page-foot {
         max-width: 1440px; margin: 0 auto; padding: 0 20px 28px;
         color: var(--muted); font-size: 12.5px; display: flex; gap: 14px; flex-wrap: wrap;
@@ -693,6 +723,24 @@
             </div>
 
             <div class="setup-section">
+              <div class="setup-section-title">Service model — Reserve facility</div>
+              <div class="setup-grid">
+                <div class="field span-2">
+                  <label for="sServiceModel">How reserve records are held</label>
+                  <select id="sServiceModel">
+                    <option value="licensed">Licensed — VSVF facility (view &amp; account)</option>
+                    <option value="subscription">Subscription — Hosted records</option>
+                  </select>
+                </div>
+                <div class="field span-2">
+                  <label>Licensed service</label>
+                  <input type="text" value="VSVF — already a licensed service" readonly tabindex="-1" />
+                </div>
+              </div>
+              <p class="hint">Licensed: the business keeps its own asset records and uses the facility to view and account for them. Subscription: MAP™ hosts the records in the facility. The choice controls the Cap Table Reconciliation upload in Reserve Holding below and can be changed here at any time.</p>
+            </div>
+
+            <div class="setup-section">
               <div class="setup-section-title">Administration</div>
               <div id="adminsList"></div>
               <button class="btn btn-small btn-ghost" id="addAdminBtn" type="button">Add administrator</button>
@@ -876,6 +924,67 @@
             <div class="table-empty" id="reservesEmpty">No reserve holdings recorded.</div>
           </div>
           <div class="foot-note">Accrual is the entered mark less the entered entry price, times the quantity held. The holding posts to the account code shown.</div>
+
+          <div class="recon-wrap" id="reconWrap">
+            <div class="recon-head">
+              <div>
+                <div class="recon-title">Cap Table Reconciliation Reports</div>
+                <p class="recon-sub">Upload a cap table reconciliation report to view it in the facility and account for it against the reserve holdings above. How the upload is held follows the service model in Business Setup.</p>
+              </div>
+              <span class="spacer" style="flex:1"></span>
+              <span class="vsvf-badge" id="vsvfBadge">VSVF · Licensed service</span>
+            </div>
+
+            <div class="service-split" role="group" aria-label="Service model for reconciliation reports">
+              <button class="service-card active" id="modelLicensedBtn" type="button" aria-pressed="true">
+                <strong>Licensed — VSVF Facility</strong>
+                <span>You keep your own asset records. Reports are read in this browser only, viewed in the facility, and checked against reserves. Nothing leaves this device and nothing overwrites the ledger.</span>
+                <span class="card-tag" id="licensedTag">Current model</span>
+              </button>
+              <button class="service-card" id="modelSubBtn" type="button" aria-pressed="false">
+                <strong>Subscription — Hosted Records</strong>
+                <span>MAP™ hosts the records in the facility so authorised viewers can open the same report over time. Hosting is a connected service, separate from the licensed VSVF facility.</span>
+                <span class="card-tag" id="subTag">Switch to subscription</span>
+              </button>
+            </div>
+
+            <div class="recon-pane" id="licensedPane">
+              <h3>View &amp; account — your records stay yours</h3>
+              <p>Choose a CSV reconciliation report. Recognised columns: holder / shareholder, asset or share class, shares / units / quantity, value. The file is parsed here, shown below, and compared to the total reserve value on this page. Use “Record reconciliation check” to note the check in the Ledger Journal — it does not post the report’s figures as ledger positions.</p>
+              <input type="file" id="capFile" class="file-input" accept=".csv,text/csv,text/plain" aria-label="Select cap table reconciliation CSV" />
+              <div class="import-report" id="capReport" role="status"></div>
+
+              <div id="capResults" hidden>
+                <div class="recon-summary">
+                  <div class="recon-stat"><div class="recon-stat-label">Report total</div><div class="recon-stat-value" id="capTotal">—</div></div>
+                  <div class="recon-stat"><div class="recon-stat-label">Reserve total (this page)</div><div class="recon-stat-value" id="capReserveTotal">—</div></div>
+                  <div class="recon-stat"><div class="recon-stat-label">Difference</div><div class="recon-stat-value" id="capVariance">—</div></div>
+                </div>
+                <div class="cap-table-wrap">
+                  <table id="capTable">
+                    <thead><tr><th>Holder</th><th>Asset / Class</th><th class="num">Shares / Units</th><th class="num">Value</th></tr></thead>
+                    <tbody id="capBody"></tbody>
+                  </table>
+                </div>
+                <div class="recon-actions">
+                  <button class="btn btn-magenta" id="capRecordBtn" type="button">Record reconciliation check in journal</button>
+                  <button class="btn btn-ghost" id="capClearBtn" type="button">Clear report view</button>
+                  <span class="form-msg" id="capMsg" role="status"></span>
+                </div>
+                <p class="hint" id="capFileMeta" style="margin-top:10px"></p>
+              </div>
+            </div>
+
+            <div class="recon-pane" id="subPane" hidden>
+              <h3>Hosted records — subscription</h3>
+              <p>Under a subscription, reports would be stored in the hosted facility and remain available to the business and anyone it authorises to view them. This Systems Edition page runs locally in the browser, so hosted storage is not active here and no file is uploaded to a server from this pane.</p>
+              <p>To use hosted storage, the business needs the connected subscription service active. Until then, switch to the Licensed — VSVF model to view and account for a report locally, with the records staying in your own hands.</p>
+              <div class="recon-actions">
+                <button class="btn" id="subUseLicensedBtn" type="button">Use Licensed — VSVF view instead</button>
+                <span class="hint" style="margin:0">VSVF is already a licensed service — no subscription is needed to view and account for your own records.</span>
+              </div>
+            </div>
+          </div>
         </section>
 
         <section class="panel" id="invoicesPanel" aria-label="Invoices">
@@ -1530,6 +1639,7 @@
         renderBills();
         renderPayroll();
         renderReports();
+        if (typeof renderCapReports === "function") renderCapReports();
       }
 
       /* ================= Manual entry / edit ================= */
@@ -2108,6 +2218,7 @@
           owners: readOwners(),
           bank: { name: val("sBankName"), holder: val("sBankHolder"), routing: val("sBankRouting"), account: val("sBankAccount") },
           square: { account: val("sSqAccount"), location: val("sSqLocation") },
+          serviceModel: val("sServiceModel") || "licensed",
           admins: readAdmins()
         };
       }
@@ -2121,6 +2232,7 @@
         setVal("sBankName", b.bank.name); setVal("sBankHolder", b.bank.holder);
         setVal("sBankRouting", b.bank.routing); setVal("sBankAccount", b.bank.account);
         setVal("sSqAccount", b.square.account); setVal("sSqLocation", b.square.location);
+        setVal("sServiceModel", b.serviceModel || "licensed");
         $("adminsList").innerHTML = "";
         (b.admins.length ? b.admins : [null]).forEach(function (a) { $("adminsList").appendChild(adminItem(a)); });
       }
@@ -2149,6 +2261,8 @@
         html += pItem("EIN / SSN / ITIN", b.taxId ? maskTail(b.taxId) : "");
         html += pItem("Registration number", b.regNo);
         html += pItem("Description", b.description);
+        html += pItem("Service model", b.serviceModel === "subscription" ? "Subscription — Hosted records" : "Licensed — VSVF facility (view & account)");
+        html += pItem("Licensed service", "VSVF");
         html += "</div>";
 
         var addrs = [["Legal address", addrLine(b.legalAddr)], ["Trading address", addrLine(b.tradingAddr)], ["Physical address", addrLine(b.physicalAddr)]]
@@ -2215,6 +2329,7 @@
         }
         var isNew = !business;
         business = rec;
+        if (typeof setServiceModel === "function") setServiceModel(rec.serviceModel || "licensed", true);
         setupMsg("");
         addJournal(todayISO(), (isNew ? "Business record recorded — " : "Business record updated — ") + (rec.name || rec.legalName),
           rec.square.location ? "Merchant account source — Square · " + rec.square.location : "", null, false);
@@ -2669,6 +2784,162 @@
         accEl.className = "num" + (hasAcc ? (totAcc < 0 ? " accr-neg" : " accr-pos") : "");
         $("reservesMeta").textContent = list.length ? list.length + (list.length === 1 ? " holding" : " holdings") : "";
       }
+
+      /* ================= Cap table reconciliation — split by service model =================
+         Licensed (VSVF): the business keeps its own asset records. A report
+         is read in this browser only, viewed in the facility, and accounted
+         for against reserve holdings — it never posts as ledger positions
+         and nothing leaves the device.
+         Subscription: hosted storage in the facility. That is a connected
+         service and is not active in this local Systems Edition page, so
+         the subscription pane explains it plainly instead of faking an
+         upload to a server. */
+      var serviceModel = "licensed";
+      var capReports = []; // {holder, asset, qty, value}
+      var capFileName = "";
+      var capTotalValue = null;
+
+      function setServiceModel(model, fromSetup) {
+        serviceModel = model === "subscription" ? "subscription" : "licensed";
+        var lic = serviceModel === "licensed";
+        $("modelLicensedBtn").classList.toggle("active", lic);
+        $("modelLicensedBtn").setAttribute("aria-pressed", String(lic));
+        $("modelSubBtn").classList.toggle("active", !lic);
+        $("modelSubBtn").setAttribute("aria-pressed", String(!lic));
+        $("licensedPane").hidden = !lic;
+        $("subPane").hidden = lic;
+        $("licensedTag").textContent = lic ? "Current model" : "Switch to licensed";
+        $("subTag").textContent = !lic ? "Current model" : "Switch to subscription";
+        $("vsvfBadge").textContent = lic ? "VSVF · Licensed service" : "Subscription · Hosted records";
+        if (!fromSetup) {
+          var sel = $("sServiceModel");
+          if (sel) sel.value = serviceModel;
+          if (business) business.serviceModel = serviceModel;
+        }
+      }
+      $("modelLicensedBtn").addEventListener("click", function () { setServiceModel("licensed"); });
+      $("modelSubBtn").addEventListener("click", function () { setServiceModel("subscription"); });
+      $("subUseLicensedBtn").addEventListener("click", function () { setServiceModel("licensed"); });
+      $("sServiceModel").addEventListener("change", function () { setServiceModel($("sServiceModel").value, true); });
+
+      var CAP_MAP = [
+        { key: "holder", names: ["holder","shareholder","shareholdername","owner","investor","member","name","holdername"] },
+        { key: "asset", names: ["asset","shareclass","class","security","instrument","description","assetclass","holding"] },
+        { key: "qty", names: ["shares","units","quantity","qty","holdings","balance","sharesheld","unitsheld"] },
+        { key: "value", names: ["value","total","marketvalue","totalvalue","valueusd","amount","amountusd"] }
+      ];
+      function parseCapCSV(text, fileName) {
+        var grid = splitCSV(text);
+        var report = { added: 0, skipped: [] };
+        capReports = []; capFileName = fileName || ""; capTotalValue = null;
+        if (!grid.length) { report.skipped.push("File contained no rows."); return report; }
+        var norm = grid[0].map(function (h) { return String(h).toLowerCase().replace(/[^a-z0-9]/g, ""); });
+        var idx = {};
+        CAP_MAP.forEach(function (spec) {
+          idx[spec.key] = -1;
+          for (var i = 0; i < norm.length; i++) if (spec.names.indexOf(norm[i]) !== -1) { idx[spec.key] = i; break; }
+        });
+        var hasHeader = idx.holder !== -1 || idx.qty !== -1 || idx.value !== -1;
+        var start = hasHeader ? 1 : 0;
+        if (!hasHeader) idx = { holder: 0, asset: 1, qty: 2, value: 3 };
+        var total = 0, hasTotal = false;
+        for (var r = start; r < grid.length; r++) {
+          var cells = grid[r];
+          var get = function (k) { var i = idx[k]; return i >= 0 && i < cells.length ? String(cells[i]).trim() : ""; };
+          var holder = get("holder");
+          if (!holder) { report.skipped.push("Row " + (r + 1) + " skipped — no holder named."); continue; }
+          var qty = parseNum(get("qty"));
+          var value = parseNum(get("value"));
+          if (qty == null && value == null) { report.skipped.push("Row " + (r + 1) + " (" + holder + ") skipped — shares/units and value could not be read."); continue; }
+          capReports.push({ holder: holder, asset: get("asset"), qty: qty, value: value });
+          if (value != null) { total += value; hasTotal = true; }
+          report.added++;
+        }
+        capTotalValue = hasTotal ? total : null;
+        return report;
+      }
+      function reserveTotalValue() {
+        var t = 0, has = false;
+        rows.forEach(function (r) { if (r.reserve) { var v = rowValue(r); if (v != null) { t += v; has = true; } } });
+        return has ? t : null;
+      }
+      function renderCapReports() {
+        var has = capReports.length > 0;
+        $("capResults").hidden = !has;
+        if (!has) return;
+        var body = $("capBody");
+        body.innerHTML = "";
+        capReports.forEach(function (r) {
+          var tr = document.createElement("tr");
+          tr.innerHTML =
+            '<td class="asset" data-label="Holder">' + esc(r.holder) + "</td>" +
+            '<td data-label="Asset / Class">' + esc(r.asset || "—") + "</td>" +
+            '<td class="num" data-label="Shares / Units">' + esc(fmtQty(r.qty)) + "</td>" +
+            '<td class="num" data-label="Value">' + (r.value != null ? esc(fmtMoney(r.value)) : "—") + "</td>";
+          body.appendChild(tr);
+        });
+        var resTotal = reserveTotalValue();
+        $("capTotal").textContent = capTotalValue != null ? fmtMoney(capTotalValue) : "—";
+        $("capReserveTotal").textContent = resTotal != null ? fmtMoney(resTotal) : "—";
+        var varEl = $("capVariance");
+        if (capTotalValue != null && resTotal != null) {
+          var diff = capTotalValue - resTotal;
+          varEl.textContent = fmtMoney(diff) + (Math.abs(diff) < 0.005 ? " · Matched" : " · Variance");
+          varEl.className = "recon-stat-value " + (Math.abs(diff) < 0.005 ? "match" : "variance");
+        } else {
+          varEl.textContent = "—";
+          varEl.className = "recon-stat-value";
+        }
+        $("capFileMeta").textContent = (capFileName ? "Viewing: " + capFileName + " · " : "") + capReports.length + (capReports.length === 1 ? " line" : " lines") + " · Read in this browser only — your records stay in your own hands under the licensed VSVF model.";
+      }
+      $("capFile").addEventListener("change", function (ev) {
+        var file = ev.target.files && ev.target.files[0];
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function () {
+          var report;
+          try { report = parseCapCSV(String(reader.result || ""), file.name); }
+          catch (e) { report = { added: 0, skipped: ["File could not be parsed as CSV."] }; capReports = []; }
+          var box = $("capReport");
+          var html = "";
+          if (report.added > 0) html += '<span class="ok">' + report.added + (report.added === 1 ? " line" : " lines") + " viewed.</span> ";
+          if (report.skipped.length) {
+            html += '<span class="bad">' + report.skipped.length + (report.skipped.length === 1 ? " line" : " lines") + " skipped.</span>";
+            html += "<ul>" + report.skipped.map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") + "</ul>";
+          }
+          if (!report.added && !report.skipped.length) html = '<span class="bad">No rows found in the file.</span>';
+          box.innerHTML = html;
+          box.classList.add("show");
+          $("capMsg").textContent = "";
+          renderCapReports();
+        };
+        reader.onerror = function () {
+          var box = $("capReport");
+          box.innerHTML = '<span class="bad">The file could not be read.</span>';
+          box.classList.add("show");
+        };
+        reader.readAsText(file);
+        ev.target.value = "";
+      });
+      $("capClearBtn").addEventListener("click", function () {
+        capReports = []; capFileName = ""; capTotalValue = null;
+        $("capReport").innerHTML = ""; $("capReport").classList.remove("show");
+        $("capMsg").textContent = "";
+        renderCapReports();
+      });
+      $("capRecordBtn").addEventListener("click", function () {
+        if (!capReports.length) return;
+        var resTotal = reserveTotalValue();
+        var diffText = (capTotalValue != null && resTotal != null)
+          ? "Report " + fmtMoney(capTotalValue) + " vs reserve " + fmtMoney(resTotal) + " — difference " + fmtMoney(capTotalValue - resTotal) + "."
+          : "Report viewed; reserve total or report total was not recorded, so no difference was calculated.";
+        addJournal(todayISO(), "Cap table reconciliation checked — " + (capFileName || "report"),
+          diffText + " Viewed in facility under Licensed — VSVF; figures accounted for, not posted as positions.", capTotalValue, false);
+        $("capMsg").textContent = "Reconciliation check recorded in the Ledger Journal.";
+        $("capMsg").className = "form-msg ok";
+        render();
+        renderCapReports();
+      });
 
       /* ================= Reports ================= */
       function accountFigures() {
