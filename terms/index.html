@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>MAP Secure Connect Terms</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #ececf1;
+        --sheet: #ffffff;
+        --ink: #1b1822;
+        --muted: #4d4859;
+        --rule: #e3e0ea;
+        --accent: #b81fd6;
+        --accent-soft: #f7e8fb;
+        --link: #9c16b8;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0e0c13;
+          --sheet: #17141f;
+          --ink: #f2eff7;
+          --muted: #c9c3d6;
+          --rule: #2c2739;
+          --accent: #e06ef2;
+          --accent-soft: #2a1833;
+          --link: #ec8df8;
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Newsreader", Georgia, "Times New Roman", serif;
+        padding: clamp(0px, 4vw, 56px) clamp(0px, 4vw, 32px) max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      main {
+        max-width: 820px;
+        margin: 0 auto;
+        background: var(--sheet);
+        border: 1px solid var(--rule);
+        border-top: 4px solid var(--accent);
+        padding: clamp(36px, 7vw, 76px) clamp(22px, 7vw, 76px) clamp(44px, 7vw, 80px);
+        box-shadow: 0 18px 50px rgba(20, 10, 35, 0.10);
+      }
+      @media (max-width: 560px) {
+        body { padding-left: 0; padding-right: 0; padding-top: 0; }
+        main { border-left: 0; border-right: 0; box-shadow: none; }
+      }
+      header { padding-bottom: 34px; border-bottom: 1px solid var(--rule); margin-bottom: 8px; }
+      h1 {
+        font-family: "Public Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        font-size: clamp(2rem, 6vw, 3.1rem);
+        line-height: 1.08;
+        letter-spacing: -0.025em;
+        font-weight: 700;
+        margin: 0 0 10px;
+        text-wrap: balance;
+      }
+      .subtitle {
+        font-family: "Public Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        font-size: clamp(1.15rem, 3.4vw, 1.45rem);
+        line-height: 1.3;
+        font-weight: 500;
+        color: var(--accent);
+        margin: 0 0 30px;
+      }
+      .lede {
+        font-size: 1.14rem;
+        line-height: 1.55;
+        font-weight: 500;
+        margin: 0 0 18px;
+      }
+      p, li {
+        font-size: 1.075rem;
+        line-height: 1.72;
+        color: var(--muted);
+      }
+      p { margin: 0 0 18px; }
+      header p:last-child { margin-bottom: 0; }
+      section { padding: 30px 0 12px; border-bottom: 1px solid var(--rule); }
+      section:last-child { border-bottom: 0; padding-bottom: 0; }
+      h2 {
+        font-family: "Public Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        font-size: 1.22rem;
+        line-height: 1.35;
+        letter-spacing: -0.01em;
+        font-weight: 650;
+        color: var(--ink);
+        margin: 0 0 16px;
+        text-wrap: balance;
+      }
+      ul { margin: 0 0 20px; padding-left: 1.35em; }
+      li { margin-bottom: 8px; padding-left: 0.15em; }
+      li::marker { color: var(--accent); }
+      a {
+        color: var(--link);
+        text-decoration-thickness: 1px;
+        text-underline-offset: 3px;
+        overflow-wrap: anywhere;
+        padding: 6px 0;
+      }
+      a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+      ::selection { background: var(--accent-soft); }
+      @media print {
+        body { background: #fff; padding: 0; }
+        main { border: 0; box-shadow: none; max-width: none; }
+        section { break-inside: avoid; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>MAP™️ Secure Connect</h1>
+        <p class="subtitle">Terms and Conditions</p>
+        <p class="lede">MAP™️ — Master Accounting Platform, by MKMANAGEMENT, the operational system of MDLT (Middleton Solutions Digital Ledger Technology).</p>
+        <p>These terms govern MAP™️ Secure Connect. They describe what Secure Connect is, what happens when a member connects, and the different roles of the two doors that the connection opens: the Ledger and the Wallet. They are written for the member who is about to connect, in plain terms, so that the position is clear before any wallet is connected.</p>
+      </header>
+
+      <section>
+        <h2>1. About MAP™️ Secure Connect</h2>
+        <p>MAP™️ Secure Connect is the front door of MAP™️. It offers two things on one page: a member Login, and a Connect button. The Connect button is labeled “Connect”. It opens the Secure Connect sheet, where a member chooses how to sign in or which wallet to connect.</p>
+        <p>A completed connection opens the two MAP™️ doors:</p>
+        <ul>
+          <li>The Ledger — a read-only view of positions and the accounting record; and</li>
+          <li>The Wallet — where actions run from the established connection.</li>
+        </ul>
+        <p>Secure Connect is the point of connect to ThirdWeb and to the digital asset economy for MAP™️ members. The connection itself runs in the page through the Secure Connect sheet. It does not send a member to a separate wallet-provider login page to connect.</p>
+      </section>
+
+      <section>
+        <h2>2. Acceptance of these terms</h2>
+        <p>By using Secure Connect — including by tapping Connect, by completing a sign-in or wallet connection, or by continuing through the door to the Ledger or the Wallet — a member accepts these terms. A person who does not agree with these terms must not connect and must not use the doors that a connection opens.</p>
+        <p>Where a member connects on behalf of another person or an organization, that member confirms that they are authorized to do so and to accept these terms on that basis.</p>
+      </section>
+
+      <section>
+        <h2>3. Who may use Secure Connect</h2>
+        <p>Secure Connect is for a member connecting the member’s own wallet and the member’s own account. Anyone who connects connects to their own assets. A member must not connect a wallet that belongs to someone else, and must not use another person’s sign-in, credentials, or wallet approval to gain a connection.</p>
+      </section>
+
+      <section>
+        <h2>4. The connection</h2>
+        <p>A member signs in once, at the beginning. The connection is then held for that session, and the platform does not run the connection flow again for each action. Every later action in the Wallet runs from that one established connection, to the member’s own wallet.</p>
+        <p>In the Secure Connect sheet, a member may:</p>
+        <ul>
+          <li>sign in with an in-app option — Google, Discord, Telegram, Farcaster, Email, X, Passkey, Phone, Apple, or Coinbase; or</li>
+          <li>connect a wallet the member already has — MetaMask, Coinbase Wallet, or Trust Wallet, or a wallet reached through WalletConnect.</li>
+        </ul>
+        <p>The sheet is presented as “Powered by thirdweb · Account abstraction · Gas sponsored”. Sponsored gas, where it is shown in the sheet, applies only as shown for that connection and that action. It does not promise that every future action, on every chain, will be gas-sponsored.</p>
+        <p>A member approves a connection in the member’s own wallet or sign-in service. MAP™️ does not approve a connection on a member’s behalf. A member may disconnect at any time. On disconnect, the connection ends, the Wallet read rows are removed, and the Ledger returns to its recorded figures.</p>
+      </section>
+
+      <section>
+        <h2>5. Custody — the wallet remains the member’s own</h2>
+        <p>The wallet a member connects remains the member’s own wallet. It holds what the member owns. Secure Connect connects a member to those assets; it does not become the member’s wallet, and it does not take the member’s wallet credentials, recovery phrase, or private keys. A member must never enter a recovery phrase or a private key into Secure Connect, the Ledger, or the Wallet, and no MAP™️ page will ask for one.</p>
+        <p>Because the wallet remains the member’s own, a transaction takes effect only when the member approves it in that wallet. An approval a member gives is the member’s direction. Members are responsible for checking the asset, the amount, the chain, and the destination shown in their wallet before they approve.</p>
+      </section>
+
+      <section>
+        <h2>6. The Ledger — a read-only view</h2>
+        <p>The Ledger is read-only. No signing, sending, or directions happen from the Ledger itself. That read-only posture is deliberate: the Ledger shows the record, and the Wallet — which sits alongside it — is where directions and actions run from the established connection.</p>
+        <p>When a wallet is connected, or an address is read by address, the Ledger shows a read-only Wallet read row for each holding that the read returns. Each row is labeled with its chain. A Wallet read row carries no edit action, and a read does not change the recorded figures underneath it.</p>
+        <p>A read that fails is shown as a failed read. It is never shown as zero. A holding for which no price is available is shown with its price unavailable, not with an estimated price in its place.</p>
+      </section>
+
+      <section>
+        <h2>7. The Wallet — actions from the established connection</h2>
+        <p>The Wallet performs in the same way as any other wallet on the platform, including in LuxeVault: the same connection, the same reads, and directions and actions running from the established connection. The Wallet shows the connected wallet’s own holdings and the true current value of the assets the connected wallet owns.</p>
+        <p>From the one established connection, the Wallet offers six actions:</p>
+        <ul>
+          <li>Buy / Swap;</li>
+          <li>Send / Receive;</li>
+          <li>Lend / Borrow;</li>
+          <li>Cash Out;</li>
+          <li>Bill Pay; and</li>
+          <li>Bond.</li>
+        </ul>
+        <p>Each action runs from the established connection and is completed only on the member’s own approval, as set out in section 5. A completed on-chain transaction cannot be reversed by MAP™️. A member who believes an action has gone wrong should disconnect and raise the matter through the contact route in section 16.</p>
+      </section>
+
+      <section>
+        <h2>8. Chains, reads, and the VERITAS broadcast</h2>
+        <p>Holdings are read on the chain where they live, and each holding is shown with its chain:</p>
+        <ul>
+          <li>Ethereum — chain 1;</li>
+          <li>BSC (BNB Chain) — chain 56; and</li>
+          <li>Base — chain 8453.</li>
+        </ul>
+        <p>A read on one chain does not change a holding on another chain, and a failed read on one chain is stated for that chain alone, without affecting the rows returned for the other chains.</p>
+        <p>VERITAS broadcasts to Ethereum through chain ID 1, always. That broadcast rule governs the VERITAS report. It does not change where a holding is read: a BSC holding is read on BSC and a Base holding is read on Base, each on its own chain, as set out above.</p>
+        <p>A read shows what was returned at the time of the read, with its read time. Balances, prices, and availability can change between reads, including because a chain, a token repository, or a price source is unavailable at the time of a later read.</p>
+      </section>
+
+      <section>
+        <h2>9. Third-party services</h2>
+        <p>Secure Connect runs through ThirdWeb. The Secure Connect sheet, the in-app sign-in options, account abstraction, and any gas sponsorship shown in the sheet are provided through that service, under ThirdWeb’s own terms. Each wallet and sign-in provider a member chooses — including MetaMask, Coinbase Wallet, Trust Wallet, and any WalletConnect wallet — is likewise provided by its own provider, under that provider’s own terms.</p>
+        <p>MAP™️ does not control a third-party service, a blockchain network, or a wallet provider, and is not responsible for an interruption, a change, or an error in one of them. Where a third-party service is unavailable, Secure Connect will state the position plainly rather than present an incomplete result as a completed one.</p>
+      </section>
+
+      <section>
+        <h2>10. Member responsibilities and prohibited use</h2>
+        <p>A member is responsible for:</p>
+        <ul>
+          <li>keeping the member’s wallet, device, and sign-in method secure;</li>
+          <li>approving only connections and transactions that the member intends;</li>
+          <li>checking every approval screen in the member’s own wallet before approving; and</li>
+          <li>disconnecting on a shared or unattended device.</li>
+        </ul>
+        <p>A member must not:</p>
+        <ul>
+          <li>use Secure Connect to connect, move, or attempt to move assets that are not the member’s own;</li>
+          <li>attempt to give a direction from the Ledger, or to bypass its read-only posture;</li>
+          <li>interfere with the connection service, the reads, or another member’s connection; or</li>
+          <li>use Secure Connect for an unlawful purpose.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>11. Accuracy, availability, and changes to the service</h2>
+        <p>The Ledger and the Wallet display reads taken from the connected wallet, the relevant chain, and the token repository at the time of the read. The platform presents a failed read as a failed read and an unavailable price as unavailable. No display in the Ledger or the Wallet is a promise that a balance, a price, or an asset will be the same at a later read.</p>
+        <p>Secure Connect, the Ledger, and the Wallet may be changed, paused, or withdrawn. A material change to the connection, to the read-only posture of the Ledger, or to the actions available in the Wallet will be reflected in a revised version of these terms before, or at the time, the change takes effect for members.</p>
+      </section>
+
+      <section>
+        <h2>12. No advice, and a private-sector service</h2>
+        <p>MAP™️ is an accounting platform. Secure Connect is a connection service for that platform. Neither MAP™️ nor Secure Connect provides financial, investment, tax, or legal advice, and nothing shown in the Ledger or the Wallet is a recommendation to buy, sell, hold, or move any asset.</p>
+        <p>MAP™ is a private-sector accounting system provided by MK MANAGEMENT. The company is private, and nothing in these terms is a public offering. “Bonded” describes trust and the intent of both parties to succeed. It does not, on its own, describe an insurance policy or a financial bond.</p>
+      </section>
+
+      <section>
+        <h2>13. Liability</h2>
+        <p>The liability carried under these terms is the power position recorded — the MWh position shown in the record — rather than a separate dollar amount promised apart from that position. Subject to any right a member has that cannot lawfully be excluded, the provider is not liable for a loss that arises from a member’s own wallet approval, from a blockchain network or a third-party service outside its control, or from reliance on a read after its read time. Nothing in these terms excludes liability that cannot lawfully be excluded.</p>
+      </section>
+
+      <section>
+        <h2>14. Privacy and session data</h2>
+        <p>Connection state in the Ledger and the Wallet is held in the browser session only. On disconnect, the Wallet read rows are removed and the recorded figures are restored. A connection records the connected wallet address and the name of the wallet application used, so that the connection can be shown to the member during that session.</p>
+        <p>The platform’s privacy notice is published at <a href="https://outthefreezer.square.site/privacy">https://outthefreezer.square.site/privacy</a>.</p>
+      </section>
+
+      <section>
+        <h2>15. Changes to these terms</h2>
+        <p>These terms may be revised. A revised version applies only when it is published as the current version at the Secure Connect door, with its effective date shown. Continued use of Secure Connect after a revised version takes effect is acceptance of that version.</p>
+      </section>
+
+      <section>
+        <h2>16. Governing law and contact</h2>
+        <p>The provider of these terms is MIDDLETON SOLUTIONS INCORPORATED, a Georgia domestic profit corporation, operating as MK MANAGEMENT. MAP™ is a system by MK MANAGEMENT. LuxeVault is a separate application by OTFZ; it is not the provider of these terms.</p>
+        <p>These terms are governed by the laws of the State of Georgia, without regard to its conflict-of-law provisions. Any claim under these terms must be filed in a Federal or State Court located in the State of Georgia.</p>
+        <p>Notices and member questions may be sent to MIDDLETON SOLUTIONS INCORPORATED, 3043 Bethune Ave, Macon, GA 31211, telephone <a href="tel:+14783324237">+1 (478) 332-4237</a>, email <a href="mailto:privacy@middleton.solutions">privacy@middleton.solutions</a>.</p>
+        <p>These terms take effect on the date they are published as the current version at the Secure Connect door.</p>
+      </section>
+    </main>
+  </body>
+</html>
