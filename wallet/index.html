@@ -1125,17 +1125,42 @@
                       { sym: "MUSDV", addr: "0x603d76648738EB6210b969f452BCFedDACa50eAA", dec: 18 },
                       { sym: "USDT", addr: "0x55d398326f99059fF775485246999027B3197955", dec: 18 },
                       { sym: "USDC", addr: "0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d", dec: 18 },
-                      { sym: "USDTet", addr: "0x524bC91Dc82d6b90EF29F76A3ECAaBAffFD490Bc", dec: 6 }
+                      { sym: "USDTet", addr: "0x524bC91Dc82d6b90EF29F76A3ECAaBAffFD490Bc", dec: 6 },
+                      { sym: "MUSD", addr: "0xacA92E438df0B2401fF60dA7E4337B687a2435DA", dec: 6 }
                     ] },
+        /* Base MUSDV is carried through BOTH translating addresses
+           supplied for Base, in this order: first the BSC
+           translating address, then the ETH translating address.
+           These are the same MUSDV contracts operating across
+           chains — no new, wrapped, or mirror mint; they are
+           translating addresses, not new deployments. Each leg
+           gets its own live read entry below, with decimals from
+           each token's on-chain record (18 for the BSC contract,
+           18 for the ETH contract), never assumed. The Base reads
+           run from the origin chains, never via Base chain ID
+           8453: the BSC translating address leg is read via BSC
+           chain ID 56 (readChainId "0x38") and the ETH translating
+           address leg is read via Ethereum chain ID 1
+           (readChainId "0x1"), both for the connected wallet, and
+           the results render in the Base view as that wallet's
+           Base connected asset feed. A failed origin-chain read,
+           or a read that returns nothing, is a failed read for
+           that leg, stated plainly as failed, never shown as
+           zero. */
         "0x2105": { name: "Base", native: "ETH", rpc: "https://base-rpc.publicnode.com",
                     tokens: [
+                      { sym: "MUSDV", addr: "0x603d76648738EB6210b969f452BCFedDACa50eAA", dec: 18, readChainId: "0x38" },
+                      { sym: "MUSDV", addr: "0xD7AF411aa648Ce8064aF0572b39C911b9820DA68", dec: 18, readChainId: "0x1" },
                       { sym: "USDC", addr: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", dec: 6 },
-                      { sym: "WETH", addr: "0x4200000000000000000000000000000000000006", dec: 18 }
+                      { sym: "WETH", addr: "0x4200000000000000000000000000000000000006", dec: 18 },
+                      { sym: "USDT", addr: "0xfde4C96c8593536E31F229EA8f37b2ADa2699bb2", dec: 6 },
+                      { sym: "USDTet", addr: "0xFf0C62A4979400841eFaA6faADb07Ac7d5C98b27", dec: 6 }
                     ] },
         "0x89":   { name: "Polygon", native: "POL", rpc: "https://polygon-bor-rpc.publicnode.com",
                     tokens: [
                       { sym: "USDC", addr: "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359", dec: 6 },
-                      { sym: "USDT", addr: "0xc2132D05D31c914a87C6611C10748AEb04B58e8F", dec: 6 }
+                      { sym: "USDT", addr: "0xc2132D05D31c914a87C6611C10748AEb04B58e8F", dec: 6 },
+                      { sym: "USDTet", addr: "0x9417669fBF23357D2774e9D421307bd5eA1006d2", dec: 6 }
                     ] },
         /* VERITAS — reads MiddletonChain (chain ID 10777). Its read
            runs through the ThirdWeb static wired behind this page:
@@ -1229,18 +1254,26 @@
           "MUSDV": { addr: "0x603d76648738EB6210b969f452BCFedDACa50eAA", dec: 18 },
           "USDC": { addr: "0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d", dec: 18 },
           "USDT": { addr: "0x55d398326f99059fF775485246999027B3197955", dec: 18 },
-          "MUSD": null,
+          "MUSD": { addr: "0xacA92E438df0B2401fF60dA7E4337B687a2435DA", dec: 6 },
           "BSC-USD": { addr: "0x55d398326f99059fF775485246999027B3197955", dec: 18 },
           "USDTet": { addr: "0x524bC91Dc82d6b90EF29F76A3ECAaBAffFD490Bc", dec: 6 },
           "USAT": null
         },
         "0x2105": {
-          "MUSDV": null,
+          /* Both translating addresses supplied for Base, in
+             order — BSC first, then ETH — the same MUSDV
+             contracts operating across chains, with no new,
+             wrapped, or mirror mint. Decimals are each token's
+             on-chain record. */
+          "MUSDV": { addrs: [
+            { addr: "0x603d76648738EB6210b969f452BCFedDACa50eAA", dec: 18, origin: "BSC" },
+            { addr: "0xD7AF411aa648Ce8064aF0572b39C911b9820DA68", dec: 18, origin: "ETH" }
+          ] },
           "USDC": { addr: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", dec: 6 },
-          "USDT": null,
+          "USDT": { addr: "0xfde4C96c8593536E31F229EA8f37b2ADa2699bb2", dec: 6 },
           "MUSD": null,
           "BSC-USD": null,
-          "USDTet": null,
+          "USDTet": { addr: "0xFf0C62A4979400841eFaA6faADb07Ac7d5C98b27", dec: 6 },
           "USAT": null
         },
         "0x89": {
@@ -1249,7 +1282,7 @@
           "USDT": { addr: "0xc2132D05D31c914a87C6611C10748AEb04B58e8F", dec: 6 },
           "MUSD": null,
           "BSC-USD": null,
-          "USDTet": null,
+          "USDTet": { addr: "0x9417669fBF23357D2774e9D421307bd5eA1006d2", dec: 6 },
           "USAT": null
         },
         "0x2a19": {
@@ -1275,6 +1308,14 @@
           "USAT": { addr: "0x07041776f5007ACa2A54844F50503a18A72A8b68", dec: 6 }
         }
       };
+      /* A registry entry is one established address, except Base
+         MUSDV, which carries both translating addresses in order.
+         This returns the entry's addresses as a list either way,
+         so every other pair reads exactly as before. */
+      function regEntries(reg) {
+        if (!reg) return [];
+        return reg.addrs ? reg.addrs : [reg];
+      }
       var TW_CHAIN_SLUG = { "0x1": "ethereum", "0x38": "binance", "0x2105": "base", "0x89": "polygon", "0x2a19": null };
       var holdSel = { chainId: "0x38", sym: "MUSDV" };
       var stableReads = {}; // "chainId|SYM" -> {qty, mark, twMark, state, twState}
@@ -1338,7 +1379,7 @@
       var GT_SYMS = { MUSDV: true, USDC: true, "BSC-USD": true, USDTet: true, USAT: true };
       var MUSDV_POOLS = {
         "0x1": "0xb61a7e383616eede335d165dca2fd76551cc9c75",
-        "0x38": "0xb62999d7f63c6e64c959e49ebe2d7df2c318b6836708dfbf6ab863c217575d41"
+        "0x38": "0xdf8529d5b52f6a084d0edddd6e7595116fceeb9c"
       };
       function gtFetch(url) {
         var ctrl = ("AbortController" in window) ? new AbortController() : null;
@@ -1349,8 +1390,8 @@
       }
       function tokenAddr(chainId, sym) {
         var found = null;
-        CHAINS[chainId].tokens.forEach(function (t) { if (t.sym === sym) found = t.addr; });
-        if (!found && STABLE_REGISTRY[chainId] && STABLE_REGISTRY[chainId][sym]) found = STABLE_REGISTRY[chainId][sym].addr;
+        CHAINS[chainId].tokens.forEach(function (t) { if (!found && t.sym === sym) found = t.addr; });
+        if (!found && STABLE_REGISTRY[chainId] && STABLE_REGISTRY[chainId][sym]) found = regEntries(STABLE_REGISTRY[chainId][sym])[0].addr;
         return found;
       }
       function fetchGtPrice(chainId, sym) {
@@ -1454,8 +1495,16 @@
             .catch(function () { return { sym: chain.native, qty: null, ok: false, native: true, addr: null }; })
         );
         chain.tokens.forEach(function (t) {
+          /* A token carrying a readChainId is read via that origin
+             chain's RPC — the Base MUSDV legs via BSC chain ID 56
+             and Ethereum chain ID 1, never via Base chain ID 8453 —
+             while its result stays attributed to this chain, so it
+             renders in this chain's view as the connected wallet's
+             asset feed. Every other token reads on its own chain,
+             exactly as before. */
+          var readRpc = (t.readChainId && CHAINS[t.readChainId]) ? CHAINS[t.readChainId].rpc : chain.rpc;
           jobs.push(
-            rpcFetch(chain.rpc, "eth_call", [{ to: t.addr, data: balanceOfData(address) }, "latest"])
+            rpcFetch(readRpc, "eth_call", [{ to: t.addr, data: balanceOfData(address) }, "latest"])
               .then(function (hex) {
                 /* An empty return carries no balance — the read
                    returned nothing meaningful, so it is a failed
@@ -1585,13 +1634,27 @@
                 STABLE_LIST.forEach(function (sym) {
                   var reg = STABLE_REGISTRY[cid] ? STABLE_REGISTRY[cid][sym] : null;
                   if (!reg) return;
-                  var fr = null;
-                  flat.forEach(function (r) {
-                    if (r.chainId === cid && r.addr && r.addr.toLowerCase() === reg.addr.toLowerCase()) fr = r;
+                  /* One leg per established address — two for Base
+                     MUSDV, in registry order. A leg whose read is
+                     missing or failed stays failed, plainly, and is
+                     never read as zero; the pair is "failed" only
+                     when every leg failed. */
+                  var legs = regEntries(reg).map(function (entry) {
+                    var fr = null;
+                    flat.forEach(function (r) {
+                      if (r.chainId === cid && r.addr && r.addr.toLowerCase() === entry.addr.toLowerCase()) fr = r;
+                    });
+                    return { addr: entry.addr, origin: entry.origin || null,
+                             qty: (fr && !fr.failed) ? fr.qty : null,
+                             failed: !fr || fr.failed };
                   });
                   var key = cid + "|" + sym;
-                  if (!fr) { stableReads[key] = { qty: null, mark: null, twMark: null, state: "failed", twState: "none" }; return; }
-                  if (fr.failed) { stableReads[key] = { qty: null, mark: null, twMark: null, state: "failed", twState: "none" }; return; }
+                  if (legs.every(function (leg) { return leg.failed; })) {
+                    stableReads[key] = { qty: null, mark: null, twMark: null, state: "failed", twState: "none", legs: legs };
+                    return;
+                  }
+                  var legQty = 0;
+                  legs.forEach(function (leg) { if (!leg.failed) legQty += leg.qty; });
                   var mk = null, st = "noprice", twMk = null, twSt = "none";
                   if (GT_SYMS[sym]) {
                     var gg = gtMap[cid + "|" + sym] || (sym === "BSC-USD" ? gtMap[cid + "|USDT"] : null);
@@ -1603,7 +1666,7 @@
                     else { twSt = "failed"; }
                   } else if (prices[sym] != null) { mk = prices[sym]; st = "ok"; }
                   else if (sym === "USDT" && prices["USDT"] != null) { mk = prices["USDT"]; st = "ok"; }
-                  stableReads[key] = { qty: fr.qty, mark: mk, twMark: twMk, state: st, twState: twSt };
+                  stableReads[key] = { qty: legQty, mark: mk, twMark: twMk, state: st, twState: twSt, legs: legs };
                 });
               });
               CHAIN_IDS.forEach(function (id) {
@@ -1677,14 +1740,24 @@
         var chain = CHAINS[chainId];
         var reg = STABLE_REGISTRY[chainId] ? STABLE_REGISTRY[chainId][sym] : null;
         var netLabel = chainId === "0x2a19" ? "VERITAS — MiddletonChain · Chain 10777" : chain.name;
-        var twUrl = twTokenUrl(chainId, reg);
+        var entries = regEntries(reg);
         var tLogo = tokenLogoSrc(chainId, sym);
         var head = '<div class="hold-asset">' + (tLogo ? logoImgHTML(tLogo, "logo-lg") : markHTML(TOKEN_MARKS[sym])) + esc(sym) +
           '<span class="sub">' + (CHAIN_LOGOS[chainId] ? logoImgHTML(CHAIN_LOGOS[chainId], "logo-sm") : markHTML(CHAIN_MARKS[chainId])) + esc(netLabel) +
-          (reg ? ' · ' + esc(reg.addr) : '') + '</span></div>';
+          (reg ? ' · ' + entries.map(function (entry) { return esc(entry.addr); }).join(' · ') : '') + '</span></div>';
+        /* ThirdWeb links are built only from established addresses:
+           one per address the pair carries, in registry order. */
+        var twLinks = entries.map(function (entry) {
+          var url = twTokenUrl(chainId, entry);
+          if (!url) return null;
+          var label = entries.length > 1
+            ? 'View ' + esc(sym) + ' on ThirdWeb (' + esc(entry.origin) + ' translating address)'
+            : 'View ' + esc(sym) + ' on ThirdWeb';
+          return '<a href="' + esc(url) + '" target="_blank" rel="noopener">' + label + '</a>';
+        }).filter(function (link) { return link; });
         var twLine = '<div class="hold-note">ThirdWeb · SLVR8 project — this page reads through the public client ID only (dbc43f…ea99); no secret key is held. ' +
-          (twUrl
-            ? 'Token page: <a href="' + esc(twUrl) + '" target="_blank" rel="noopener">View ' + esc(sym) + ' on ThirdWeb</a>'
+          (twLinks.length
+            ? (twLinks.length > 1 ? 'Token pages: ' : 'Token page: ') + twLinks.join(' · ')
             : (chainId === "0x2a19"
               ? 'No ThirdWeb token page is established for MiddletonChain in the record, so none is linked.'
               : 'No ThirdWeb token page is linked for this pair because no contract address is established for it in the record.')) +
@@ -1708,6 +1781,16 @@
           : (chainId === "0x2a19" && reg && VERITAS_ORIGIN[sym])
           ? '<div class="hold-note">VERITAS is the messenger — the VERITAS node reads all EVM assets and reports to Ethereum. Under the record rule, VERITAS assets are read with the EVM address or the smart chain address — the one address translating across all chains. This read uses ' + esc(sym) + '\u2019s translating address, ' + esc(reg.addr) + ' — ' + esc(VERITAS_ORIGIN[sym]) + '. No separate MiddletonChain contract address is needed for this pair.</div>'
           : '';
+        /* The Base MUSDV pair carries its rule plainly in every
+           state — unread, reading, failed, and read: which two
+           translating addresses the live reads use, that the Base
+           reads run from Ethereum chain ID 1 and BSC chain ID 56
+           and render in the Base view as the connected wallet's
+           Base connected asset feed, and that only amounts
+           purchased with a Base native token read as accessible. */
+        var baseMusdvNote = (chainId === "0x2105" && sym === "MUSDV" && entries.length > 1)
+          ? '<div class="hold-note">Base MUSDV is carried through both translating addresses supplied for Base, in this order: first the BSC translating address ' + esc(entries[0].addr) + ', then the ETH translating address ' + esc(entries[1].addr) + '. These are the same MUSDV contracts operating across chains, with no new, wrapped, or mirror mint; they are translating addresses, not new deployments. The Base reads for this pair run from Ethereum chain ID 1 and BSC chain ID 56: the ETH translating address leg is read via Ethereum chain ID 1 and the BSC translating address leg is read via BSC chain ID 56, neither leg via Base chain ID 8453, and the results render here in the Base view as the connected wallet\u2019s Base connected asset feed, from that specific wallet. Only amounts purchased with a Base native token read as accessible; amounts sent into the wallet without purchase are tracked but not accessible, and are never shown as zero and never shown as available. A failed origin-chain read is stated plainly as failed for that leg, never zero.</div>'
+          : '';
         function grid(qtyHtml, markHtml, valHtml) {
           return '<div class="hold-grid">' +
             '<div class="hold-cell"><div class="hc-label">Quantity</div><div class="hc-num">' + qtyHtml + '</div></div>' +
@@ -1727,18 +1810,26 @@
         if (!connection) {
           el.innerHTML = head +
             grid("—", "—", "—") +
-            '<div class="hold-note">Connect the wallet to read this balance live — holdings are read from the connected wallet only.</div>' + veritasNote + twLine;
+            '<div class="hold-note">Connect the wallet to read this balance live — holdings are read from the connected wallet only.</div>' + veritasNote + baseMusdvNote + twLine;
           return;
         }
         if (chainState[chainId] && chainState[chainId].status === "reading") {
-          el.innerHTML = head + grid("Reading…", "Reading…", "Reading…") + veritasNote + twLine;
+          el.innerHTML = head + grid("Reading…", "Reading…", "Reading…") + veritasNote + baseMusdvNote + twLine;
           return;
         }
         var sr = stableReads[chainId + "|" + sym];
+        /* A pair carrying both translating addresses shows each
+           leg's live read separately, in order — a failed leg
+           stated plainly as failed, never shown as zero. */
+        var multiLeg = !!(sr && sr.legs && sr.legs.length > 1);
+        var legsQtyHtml = multiLeg ? sr.legs.map(function (leg) {
+          return '<span class="sub">' + esc(leg.origin) + ' translating address: ' +
+            (leg.failed ? '<span class="val-failed">Read failed</span>' : fmtQty(leg.qty)) + '</span>';
+        }).join('') : null;
         if (!sr || sr.state === "failed") {
           el.innerHTML = head +
-            grid('<span class="val-failed">Read failed</span>', '<span class="val-failed">Read failed</span>', '<span class="val-failed">Read failed</span>') +
-            '<div class="hold-note failed">The live read for ' + esc(sym) + ' on ' + esc(netLabel) + ' failed — stated plainly, never shown as zero.</div>' + veritasNote + twLine;
+            grid(multiLeg ? legsQtyHtml : '<span class="val-failed">Read failed</span>', '<span class="val-failed">Read failed</span>', '<span class="val-failed">Read failed</span>') +
+            '<div class="hold-note failed">The live read for ' + esc(sym) + ' on ' + esc(netLabel) + ' failed — stated plainly, never shown as zero.</div>' + veritasNote + baseMusdvNote + twLine;
           return;
         }
         var markHtml, valHtml;
@@ -1757,13 +1848,26 @@
         } else if (sr.twState === "failed") {
           markHtml += '<span class="sub val-failed">ThirdWeb price read failed</span>';
         }
-        var zeroNote = sr.qty === 0
+        var legFailedNote = '';
+        if (multiLeg) {
+          /* Tracked amounts are not shown as available value: only
+             amounts purchased with a Base native token read as
+             accessible, and the balance read alone does not
+             separate purchased from sent-in amounts. */
+          if (sr.legs.some(function (leg) { return leg.failed; })) {
+            valHtml = '<span class="val-failed">Read failed</span>';
+            legFailedNote = '<div class="hold-note failed">A live read for ' + esc(sym) + ' on ' + esc(netLabel) + ' failed — stated plainly as failed above, never shown as zero.</div>';
+          } else if (sr.state === "ok" && sr.mark != null) {
+            valHtml = '<span class="val-none">Not shown as available</span>';
+          }
+        }
+        var zeroNote = (!multiLeg && sr.qty === 0)
           ? '<div class="hold-note">Read succeeded — the connected wallet holds zero ' + esc(sym) + ' on ' + esc(netLabel) + '. That zero is the read result, not a failed read.</div>'
           : '';
         var aliasNote = (chainId === "0x38" && (sym === "BSC-USD" || sym === "USDT"))
           ? '<div class="hold-note">On BNB Chain, BSC-USD and USDT are the same contract (' + esc(reg.addr) + ') — the balance above is that contract\u2019s live read.</div>'
           : '';
-        el.innerHTML = head + grid(fmtQty(sr.qty), markHtml, valHtml) + zeroNote + aliasNote + veritasNote + twLine;
+        el.innerHTML = head + grid(multiLeg ? legsQtyHtml : fmtQty(sr.qty), markHtml, valHtml) + zeroNote + legFailedNote + aliasNote + veritasNote + baseMusdvNote + twLine;
       }
 
       /* ================= Rendering ================= */

@@ -811,6 +811,7 @@
             <span class="spacer"></span>
             <span class="hint" style="margin:0" id="positionsMeta"></span>
           </div>
+          <p class="hint" style="margin:0; padding:10px 16px 0;">When a wallet is connected, Positions lists every OTFZ Treasury holding that wallet holds across the chains where Treasury holdings live — Ethereum (chain 1), BSC (BNB Chain, chain 56), and Base (chain 8453) — each read on its own chain through the ThirdWeb project token repository (ThirdWeb Insight) using the ThirdWeb ID, not only the listed pair tokens, with the chain shown on each row. The VERITAS broadcast still goes to Ethereum through chain ID 1, always. The Ledger is read-only: wallet rows are read in for accounting and no direction, signing, or movement happens from the Ledger itself. A chain read that fails is stated plainly, never as zero.</p>
           <div class="table-wrap">
             <table id="positionsTable">
               <thead>
@@ -1793,7 +1794,7 @@
 
       /* ================= MAP Secure Connect — read-only wallet reads ================= */
       var CHAINS = {
-        "0x1":    { name: "Ethereum", native: "ETH",  rpc: "https://ethereum-rpc.publicnode.com",
+        "0x1":    { name: "Ethereum", display: "Ethereum (chain 1)", native: "ETH",  rpc: "https://ethereum-rpc.publicnode.com",
                     tokens: [
                       { sym: "USDC", addr: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48", dec: 6,  acct: "1020" },
                       { sym: "USDT", addr: "0xdAC17F958D2ee523a2206206994597C13D831ec7", dec: 6,  acct: "1020" },
@@ -1801,12 +1802,12 @@
                       { sym: "WETH", addr: "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2", dec: 18, acct: "1020" },
                       { sym: "WBTC", addr: "0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599", dec: 8,  acct: "1020" }
                     ] },
-        "0x38":   { name: "BNB Chain", native: "BNB", rpc: "https://bsc-rpc.publicnode.com",
+        "0x38":   { name: "BNB Chain", display: "BNB Chain · BSC (chain 56)", native: "BNB", rpc: "https://bsc-rpc.publicnode.com",
                     tokens: [
                       { sym: "USDT", addr: "0x55d398326f99059fF775485246999027B3197955", dec: 18, acct: "1020" },
                       { sym: "USDC", addr: "0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d", dec: 18, acct: "1020" }
                     ] },
-        "0x2105": { name: "Base", native: "ETH", rpc: "https://base-rpc.publicnode.com",
+        "0x2105": { name: "Base", display: "Base (chain 8453)", native: "ETH", rpc: "https://base-rpc.publicnode.com",
                     tokens: [
                       { sym: "USDC", addr: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", dec: 6,  acct: "1020" },
                       { sym: "WETH", addr: "0x4200000000000000000000000000000000000006", dec: 18, acct: "1020" }
@@ -1866,31 +1867,162 @@
         return Number(BigInt(hex)) / Math.pow(10, dec);
       }
 
-      function readWallet(provider, address, chainIdHex) {
-        var chain = CHAINS[chainIdHex];
-        var label = readTimeLabel();
-        var sourceLabel = "Wallet " + shortAddr(address) + " · " + label;
+      /* ---- ThirdWeb project token repository — full-holdings discovery ----
+         A connected wallet's Positions rows must express ALL OTFZ Treasury
+         holdings that wallet holds, not only the hand-listed pair tokens
+         in CHAINS above. Discovery runs through the ThirdWeb project token
+         repository (ThirdWeb Insight) using the ThirdWeb ID — the same
+         public client ID the connect hook carries
+         (window.ThirdwebConnectHook.CLIENT_ID). Insight's token endpoints
+         return every ERC-20 (and, on v1/tokens, the native balance) the
+         indexer holds for the wallet on the queried chain, with metadata
+         and, where available, a token price. Treasury holdings live on
+         three chains, so each chain is read on itself: Ethereum on
+         chain 1, BSC (BNB Chain) on chain 56, and Base on chain 8453,
+         through the same Insight tokens read, one Wallet read row per
+         holding with its chain shown on the row. The VERITAS broadcast
+         is a separate step and still goes to Ethereum through chain ID
+         1, always — reading a BSC or Base holding on its own chain does
+         not change the broadcast chain. A chain read
+         that fails is stated plainly, never as zero. The Ledger stays
+         read-only throughout: this code only reads — it never signs,
+         sends, or directs a transaction from the Ledger. */
+      var TW_CLIENT_ID_FALLBACK = "dbc43f4d2bbd9ede24fe4b4a0cd6ea99";
+      function twClientId() {
+        try {
+          if (window.ThirdwebConnectHook && window.ThirdwebConnectHook.CLIENT_ID) return window.ThirdwebConnectHook.CLIENT_ID;
+        } catch (e) {}
+        return TW_CLIENT_ID_FALLBACK;
+      }
+      function insightFetchJson(url) {
+        var ctrl = ("AbortController" in window) ? new AbortController() : null;
+        var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 12000) : null;
+        var opts = { headers: { "x-client-id": twClientId() } };
+        if (ctrl) opts.signal = ctrl.signal;
+        return fetch(url, opts).then(function (res) {
+          if (timer) clearTimeout(timer);
+          if (!res.ok) throw new Error("ThirdWeb repository " + res.status);
+          return res.json();
+        }).catch(function (err) {
+          if (timer) clearTimeout(timer);
+          throw err;
+        });
+      }
+      function firstDefined(obj, keys) {
+        if (!obj) return null;
+        for (var i = 0; i < keys.length; i++) {
+          if (obj[keys[i]] != null && obj[keys[i]] !== "") return obj[keys[i]];
+        }
+        return null;
+      }
+      function toNumberOrNull(v) {
+        if (v == null || v === "") return null;
+        var n = Number(v);
+        return isFinite(n) ? n : null;
+      }
+      function parseRepositoryBalance(item, decimals) {
+        var formatted = firstDefined(item, ["balance_formatted", "balanceFormatted", "formatted_balance"]);
+        if (formatted != null) {
+          var fn = toNumberOrNull(formatted);
+          if (fn != null) return fn;
+        }
+        var raw = firstDefined(item, ["balance", "token_balance", "tokenBalance", "amount"]);
+        if (raw == null) return null;
+        var s = String(raw).trim();
+        if (!s) return null;
+        if (/[.eE]/.test(s)) {
+          var dn = toNumberOrNull(s);
+          return dn;
+        }
+        var dec = decimals != null ? decimals : 18;
+        try {
+          return Number(BigInt(s)) / Math.pow(10, dec);
+        } catch (e) {
+          return toNumberOrNull(s);
+        }
+      }
+      function normalizeRepositoryToken(item, nativeSym) {
+        if (!item || typeof item !== "object") return null;
+        nativeSym = nativeSym || "ETH";
+        var meta = item.metadata && typeof item.metadata === "object" ? item.metadata : {};
+        var tokenAddress = String(firstDefined(item, ["token_address", "tokenAddress", "contract_address", "contractAddress", "address"]) || "");
+        var decimals = toNumberOrNull(firstDefined(meta, ["decimals"]) != null ? firstDefined(meta, ["decimals"]) : firstDefined(item, ["decimals", "token_decimals"]));
+        var sym = String(firstDefined(meta, ["symbol"]) || firstDefined(item, ["symbol", "token_symbol", "tokenSymbol"]) || "").trim();
+        var name = String(firstDefined(meta, ["name"]) || firstDefined(item, ["name", "token_name", "tokenName"]) || "").trim();
+        var addrLc = tokenAddress.toLowerCase();
+        var isNative = addrLc === "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" || addrLc === "0x0000000000000000000000000000000000000000" || (!tokenAddress && (sym === nativeSym || sym === "ETH" || sym === "BNB" || sym === "Ether"));
+        if (isNative && !sym) sym = nativeSym;
+        if (!sym) sym = name || "Token";
+        var qty = parseRepositoryBalance(item, decimals != null ? decimals : (isNative ? 18 : decimals));
+        var price = toNumberOrNull(firstDefined(item, ["token_price", "tokenPrice", "price_usd", "priceUsd", "priceUSD", "price"]) != null
+          ? firstDefined(item, ["token_price", "tokenPrice", "price_usd", "priceUsd", "priceUSD", "price"])
+          : firstDefined(meta, ["price", "price_usd"]));
+        var usdValue = toNumberOrNull(firstDefined(item, ["usd_value", "usdValue", "value_usd", "valueUsd", "total_value"]));
+        if (price == null && usdValue != null && qty != null && qty > 0) price = usdValue / qty;
+        return { sym: sym, name: name, qty: qty, price: price, usdValue: usdValue, tokenAddress: tokenAddress, isNative: isNative, decimals: decimals };
+      }
+      function repositoryDataArray(json) {
+        if (!json) return null;
+        if (Array.isArray(json)) return json;
+        if (Array.isArray(json.data)) return json.data;
+        if (Array.isArray(json.result)) return json.result;
+        if (json.data && Array.isArray(json.data.tokens)) return json.data.tokens;
+        return null;
+      }
+      function fetchRepositoryHoldings(address, chainNum, nativeSym) {
+        /* Primary: v1/tokens — every token + native balance for the owner
+           on the queried chain, with metadata. Fallback within the
+           repository: v1/tokens/erc20/{owner} with metadata, on the same
+           chain. Either succeeding is a repository read; both failing is
+           a failed read, reported as such by the caller — never as a
+           zero balance. chainNum defaults to 1 (Ethereum); BSC holdings
+           are read with chainNum 56 on BSC itself and Base holdings with
+           chainNum 8453 on Base itself, through the same Insight tokens
+           read on each chain's own Insight endpoint. */
+        chainNum = chainNum != null ? chainNum : 1;
+        nativeSym = nativeSym || (chainNum === 56 ? "BNB" : "ETH");
+        var primary = "https://" + chainNum + ".insight.thirdweb.com/v1/tokens?chain=" + chainNum + "&metadata=true&include_native=true&limit=250&owner_address=" + encodeURIComponent(address);
+        return insightFetchJson(primary).then(function (json) {
+          var arr = repositoryDataArray(json);
+          if (!arr) throw new Error("ThirdWeb repository returned no token list");
+          return arr;
+        }).catch(function () {
+          var fallbackUrl = "https://" + chainNum + ".insight.thirdweb.com/v1/tokens/erc20/" + encodeURIComponent(address) + "?chain=" + chainNum + "&metadata=true";
+          return insightFetchJson(fallbackUrl).then(function (json) {
+            var arr = repositoryDataArray(json);
+            if (!arr) throw new Error("ThirdWeb repository returned no token list");
+            return arr;
+          });
+        }).then(function (arr) {
+          var out = [], seen = {};
+          arr.forEach(function (item) {
+            var t = normalizeRepositoryToken(item, nativeSym);
+            if (!t) return;
+            var key = (t.tokenAddress ? t.tokenAddress.toLowerCase() : "") + "|" + t.sym.toUpperCase();
+            if (seen[key]) return;
+            seen[key] = true;
+            out.push(t);
+          });
+          return out;
+        });
+      }
+
+      /* Fallback reader — the original pair-token RPC reads. Used only
+         when the repository read itself fails for that chain, so a wallet
+         still shows what can be read on-chain on that chain while the
+         repository failure stands recorded plainly beside it. Rows carry
+         the chain display (name + chain ID) so the chain is shown on
+         the row, the same as repository rows. */
+      function readWalletViaRpc(provider, address, chain, sourceLabel) {
+        var chainLabel = chain.display || chain.name;
         var added = [];
         var call = makeCaller(provider, chain);
-
-        if (!chain) {
-          rows.push({
-            id: nextId++, asset: "Native balance — chain " + chainIdHex, account: "1010",
-            qty: null, mark: null, value: null, valueState: "failed",
-            source: sourceLabel, date: todayISO(), origin: "Wallet read"
-          });
-          addJournal(todayISO(), "Wallet read — chain " + chainIdHex + " is not covered by the generic reader.", "Native and token balances were not read for this chain.", null, true);
-          return Promise.resolve();
-        }
-
         var jobs = [];
-        /* Native balance */
         jobs.push(
           call("eth_getBalance", [address, "latest"])
             .then(function (hex) { return { sym: chain.native, qty: hexToNum(hex, 18), acct: "1010", ok: true }; })
             .catch(function () { return { sym: chain.native, qty: null, acct: "1010", ok: false }; })
         );
-        /* Token balances */
         chain.tokens.forEach(function (t) {
           jobs.push(
             call("eth_call", [{ to: t.addr, data: balanceOfData(address) }, "latest"])
@@ -1898,7 +2030,6 @@
               .catch(function () { return { sym: t.sym, qty: null, acct: t.acct, ok: false }; })
           );
         });
-
         return Promise.all(jobs).then(function (results) {
           var held = results.filter(function (r) { return r.ok && r.qty > 0; });
           var failed = results.filter(function (r) { return !r.ok; });
@@ -1908,7 +2039,7 @@
               var mark = prices[r.sym] != null ? prices[r.sym] : null;
               var value = mark != null ? r.qty * mark : null;
               rows.push({
-                id: nextId++, asset: r.sym + " — " + chain.name, account: r.acct,
+                id: nextId++, asset: r.sym + " — " + chainLabel, account: r.acct,
                 qty: r.qty, mark: mark, value: value,
                 valueState: value != null ? "ok" : "noprice",
                 source: sourceLabel, date: todayISO(), origin: "Wallet read"
@@ -1917,21 +2048,112 @@
             });
             failed.forEach(function (r) {
               rows.push({
-                id: nextId++, asset: r.sym + " — " + chain.name, account: r.acct,
+                id: nextId++, asset: r.sym + " — " + chainLabel, account: r.acct,
                 qty: null, mark: null, value: null, valueState: "failed",
                 source: sourceLabel, date: todayISO(), origin: "Wallet read"
               });
             });
             if (added.length) {
-              addJournal(todayISO(), "Wallet read — " + chain.name, added.length + (added.length === 1 ? " holding" : " holdings") + " recorded from " + shortAddr(address) + ".", null, false);
+              addJournal(todayISO(), "Wallet read — " + chainLabel, added.length + (added.length === 1 ? " holding" : " holdings") + " recorded from " + shortAddr(address) + " (pair-token fallback).", null, false);
             } else if (!failed.length) {
-              addJournal(todayISO(), "Wallet read — " + chain.name, "No holdings found at " + shortAddr(address) + ".", null, false);
+              addJournal(todayISO(), "Wallet read — " + chainLabel, "No holdings found at " + shortAddr(address) + " (pair-token fallback).", null, false);
             }
             failed.forEach(function (r) {
-              addJournal(todayISO(), "Read failed — " + r.sym + " balance on " + chain.name + " could not be read.", "Recorded as a failed read, not as zero.", null, true);
+              addJournal(todayISO(), "Read failed — " + r.sym + " balance on " + chainLabel + " could not be read.", "Recorded as a failed read, not as zero.", null, true);
             });
           });
         });
+      }
+
+      /* Read one chain's holdings through the repository, adding one
+         read-only Wallet read row per holding with its chain shown on
+         the row. A failure for this chain is recorded plainly as a
+         failed read for this chain (never as zero) and falls back to
+         that chain's pair-token RPC reads; the other chain's read is
+         unaffected. */
+      function readChainViaRepository(provider, address, cfg, label) {
+        var chain = CHAINS[cfg.hex];
+        var chainLabel = chain.display || chain.name;
+        var repoSourceLabel = "ThirdWeb repository · " + chainLabel + " · Wallet " + shortAddr(address) + " · " + label;
+        var fallbackSourceLabel = "Wallet " + shortAddr(address) + " · " + chainLabel + " · " + label;
+        /* The connected provider speaks the wallet's own chain, so the
+           BSC and Base fallbacks read their chain directly over its
+           public RPC instead of through the provider; the Ethereum
+           fallback keeps the provider path as before. */
+        var fallbackProvider = cfg.num === 1 ? provider : null;
+        return fetchRepositoryHoldings(address, cfg.num, chain.native).then(function (holdings) {
+          var held = holdings.filter(function (t) { return t.qty != null && t.qty > 0; });
+          var unread = holdings.filter(function (t) { return t.qty == null; });
+          var needPrice = [];
+          held.forEach(function (t) { if (t.price == null && needPrice.indexOf(t.sym) === -1) needPrice.push(t.sym); });
+          return fetchPrices(needPrice).then(function (cgPrices) {
+            var addedSyms = [];
+            held.forEach(function (t) {
+              var mark = t.price != null ? t.price : (cgPrices[t.sym] != null ? cgPrices[t.sym] : null);
+              var value = t.usdValue != null && t.price == null && cgPrices[t.sym] == null ? t.usdValue : (mark != null && t.qty != null ? t.qty * mark : null);
+              var src = repoSourceLabel;
+              if (t.name && t.name.toUpperCase() !== t.sym.toUpperCase()) src = "ThirdWeb repository · " + t.name + " · " + chainLabel + " · Wallet " + shortAddr(address) + " · " + label;
+              if (t.tokenAddress && !t.isNative && /^0x[0-9a-fA-F]{40}$/.test(t.tokenAddress)) src += " · " + shortAddr(t.tokenAddress);
+              rows.push({
+                id: nextId++, asset: t.sym + " — " + chainLabel, account: t.isNative ? "1010" : "1020",
+                qty: t.qty, mark: mark, value: value,
+                valueState: value != null ? "ok" : "noprice",
+                source: src, date: todayISO(), origin: "Wallet read"
+              });
+              addedSyms.push(t.sym);
+            });
+            unread.forEach(function (t) {
+              rows.push({
+                id: nextId++, asset: t.sym + " — " + chainLabel, account: t.isNative ? "1010" : "1020",
+                qty: null, mark: null, value: null, valueState: "failed",
+                source: repoSourceLabel, date: todayISO(), origin: "Wallet read"
+              });
+            });
+            if (addedSyms.length) {
+              addJournal(todayISO(), "Wallet read — " + chainLabel + " · ThirdWeb repository", addedSyms.length + (addedSyms.length === 1 ? " OTFZ Treasury holding" : " OTFZ Treasury holdings") + " recorded from " + shortAddr(address) + " — every holding the repository returned on this chain, not only the listed pair tokens.", null, false);
+            } else if (!unread.length) {
+              addJournal(todayISO(), "Wallet read — " + chainLabel + " · ThirdWeb repository", "No holdings found at " + shortAddr(address) + " in the ThirdWeb project token repository on " + chainLabel + ".", null, false);
+            }
+            unread.forEach(function (t) {
+              addJournal(todayISO(), "Read failed — " + t.sym + " balance on " + chainLabel + " from the ThirdWeb repository could not be read.", "Recorded as a failed read, not as zero.", null, true);
+            });
+          });
+        }).catch(function (repoErr) {
+          /* This chain's repository read failed: say so plainly, record
+             it as a failed read for this chain (never as zero / no
+             holdings), then fall back to this chain's on-chain
+             pair-token reads so what can be read still shows.
+             Disconnect still removes every Wallet read row and restores
+             the recorded figures. */
+          var detail = repoErr && repoErr.message ? repoErr.message : "network did not respond";
+          rows.push({
+            id: nextId++, asset: "OTFZ Treasury holdings — " + chainLabel, account: "1020",
+            qty: null, mark: null, value: null, valueState: "failed",
+            source: repoSourceLabel, date: todayISO(), origin: "Wallet read"
+          });
+          addJournal(todayISO(), "Read failed — ThirdWeb project token repository on " + chainLabel + " could not be read (" + detail + ").", "Recorded as a failed read, not as zero. Pair-token fallback follows.", null, true);
+          return readWalletViaRpc(fallbackProvider, address, chain, fallbackSourceLabel);
+        });
+      }
+
+      function readWallet(provider, address, chainIdHex) {
+        /* VERITAS standing rule: the broadcast goes to Ethereum through
+           chain ID 1, always. That governs the broadcast, not the read:
+           holdings are read on the chain where they live — Ethereum on
+           chain 1, BSC on chain 56, and Base on chain 8453 — through
+           the same ThirdWeb Insight tokens read, so Positions express
+           all OTFZ Treasury holdings the wallet holds across all three
+           chains, each row showing its chain. The Ledger stays
+           read-only: no direction happens from the Ledger itself. */
+        var label = readTimeLabel();
+        var readChains = [
+          { hex: "0x1", num: 1 },
+          { hex: "0x38", num: 56 },
+          { hex: "0x2105", num: 8453 }
+        ];
+        return Promise.all(readChains.map(function (cfg) {
+          return readChainViaRepository(provider, address, cfg, label);
+        }));
       }
 
       function setConnected(address, chainIdHex, via) {
