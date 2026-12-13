@@ -538,6 +538,7 @@
         <div class="top-menu" id="topMenu" hidden>
           <button class="btn btn-ghost" id="setupBtn" type="button">Business Setup</button>
           <button class="btn btn-ghost" id="exportBtn" type="button">Export CSV</button>
+          <a class="btn btn-ghost" href="/wallet">Wallet</a>
           <nav class="top-menu-nav" aria-label="Sections">
             <a href="#setupPanel">Business Setup</a>
             <a href="#chartRail">Chart of Accounts</a>
@@ -1377,6 +1378,27 @@
         if (!a || a.length < 12) return a || "";
         return a.slice(0, 6) + "…" + a.slice(-4);
       }
+      function copyText(text, btn) {
+        function done() {
+          if (!btn) return;
+          var old = btn.textContent;
+          btn.textContent = "Copied";
+          setTimeout(function () { btn.textContent = old; }, 1600);
+        }
+        function fallback() {
+          var ta = document.createElement("textarea");
+          ta.value = text;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand("copy"); } catch (e) {}
+          document.body.removeChild(ta);
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(done).catch(function () { fallback(); done(); });
+        } else { fallback(); done(); }
+      }
       function normDate(raw) {
         if (!raw) return "";
         var s = String(raw).trim();
@@ -1526,6 +1548,9 @@
           var editBtn = r.origin === "Wallet read"
             ? ""
             : '<button class="icon-btn" type="button" data-act="edit" data-id="' + r.id + '">Edit</button>';
+          var copyBtn = r.tokenAddress
+            ? '<button class="icon-btn" type="button" data-act="copyaddr" data-id="' + r.id + '">Copy address</button>'
+            : "";
           tr.innerHTML =
             '<td class="asset" data-label="Asset">' + esc(r.asset) + '<span class="sub">' + originTag + "</span></td>" +
             '<td data-label="Account">' + acctLabel + acctName + "</td>" +
@@ -1534,7 +1559,7 @@
             '<td class="num" data-label="Value">' + valCell + "</td>" +
             '<td data-label="Source">' + esc(r.source || "—") + "</td>" +
             '<td data-label="Date">' + esc(fmtDate(r.date)) + "</td>" +
-            '<td class="actions-cell"><div class="row-actions">' + editBtn +
+            '<td class="actions-cell"><div class="row-actions">' + editBtn + copyBtn +
             '<button class="icon-btn btn-danger" type="button" data-act="remove" data-id="' + r.id + '">Remove</button></div></td>';
           body.appendChild(tr);
         });
@@ -1708,6 +1733,10 @@
         for (var i = 0; i < rows.length; i++) if (rows[i].id === id) { idx = i; break; }
         if (idx === -1) return;
         var r = rows[idx];
+        if (btn.getAttribute("data-act") === "copyaddr") {
+          copyText(r.tokenAddress, btn);
+          return;
+        }
         if (btn.getAttribute("data-act") === "remove") {
           rows.splice(idx, 1);
           if (editingId === id) resetForm();
@@ -1858,6 +1887,90 @@
             return out;
           })
           .catch(function () { if (timer) clearTimeout(timer); return {}; });
+      }
+      /* GeckoTerminal marks — the same price source the Wallet
+         reads: MUSDV from its governed pool, every other token by
+         contract address. Rows the repository and CoinGecko leave
+         without a price are priced here; a failed read leaves the
+         row "Price unavailable", stated plainly, never zero. */
+      var GT_NET = { "0x1": "eth", "0x38": "bsc", "0x2105": "base", "0x89": "polygon_pos" };
+      var MUSDV_POOLS = {
+        "0x1": "0xb61a7e383616eede335d165dca2fd76551cc9c75",
+        "0x38": "0xdf8529d5b52f6a084d0edddd6e7595116fceeb9c"
+      };
+      function gtFetch(url) {
+        var ctrl = ("AbortController" in window) ? new AbortController() : null;
+        var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 9000) : null;
+        return fetch(url, ctrl ? { signal: ctrl.signal } : {})
+          .then(function (res) { if (timer) clearTimeout(timer); if (!res.ok) throw new Error("GeckoTerminal " + res.status); return res.json(); })
+          .catch(function (e) { if (timer) clearTimeout(timer); throw e; });
+      }
+      function fetchGtPoolPrice(chainHex, addr) {
+        var net = GT_NET[chainHex], pool = MUSDV_POOLS[chainHex];
+        if (!net || !pool || !addr) return Promise.resolve(null);
+        return gtFetch("https://api.geckoterminal.com/api/v2/networks/" + net + "/pools/" + pool)
+          .then(function (j) {
+            var d = j && j.data;
+            if (!d || !d.attributes) return null;
+            var baseId = d.relationships && d.relationships.base_token && d.relationships.base_token.data
+              ? String(d.relationships.base_token.data.id).toLowerCase() : "";
+            var raw = baseId.indexOf(addr.toLowerCase()) !== -1
+              ? d.attributes.base_token_price_usd : d.attributes.quote_token_price_usd;
+            var n = raw != null ? Number(raw) : null;
+            return (n != null && isFinite(n)) ? n : null;
+          })
+          .catch(function () { return null; });
+      }
+      function fillGtPrices(newRows) {
+        var targets = newRows.filter(function (r) {
+          return r.valueState === "noprice" && r.tokenAddress && r.chainHex && GT_NET[r.chainHex];
+        });
+        if (!targets.length) return;
+        var jobs = [];
+        var byNet = {};
+        targets.forEach(function (r) {
+          if (r.sym === "MUSDV" && MUSDV_POOLS[r.chainHex]) {
+            jobs.push(fetchGtPoolPrice(r.chainHex, r.tokenAddress).then(function (p) { return [{ row: r, price: p }]; }));
+          } else {
+            (byNet[r.chainHex] = byNet[r.chainHex] || []).push(r);
+          }
+        });
+        Object.keys(byNet).forEach(function (chainHex) {
+          var list = byNet[chainHex];
+          for (var i = 0; i < list.length; i += 30) {
+            (function (chunk) {
+              var addrs = chunk.map(function (r) { return r.tokenAddress.toLowerCase(); });
+              jobs.push(gtFetch("https://api.geckoterminal.com/api/v2/simple/networks/" + GT_NET[chainHex] + "/token_price/" + addrs.join(","))
+                .then(function (j) {
+                  var prices = j && j.data && j.data.attributes ? j.data.attributes.token_prices : null;
+                  return chunk.map(function (r) {
+                    var raw = prices ? prices[r.tokenAddress.toLowerCase()] : null;
+                    var n = raw != null ? Number(raw) : null;
+                    return { row: r, price: (n != null && isFinite(n) && n > 0) ? n : null };
+                  });
+                })
+                .catch(function () { return chunk.map(function (r) { return { row: r, price: null }; }); }));
+            })(list.slice(i, i + 30));
+          }
+        });
+        Promise.all(jobs).then(function (results) {
+          var changed = false;
+          results.forEach(function (res) {
+            res.forEach(function (one) {
+              var r = one.row;
+              if (one.price != null && rows.indexOf(r) !== -1 && r.valueState === "noprice") {
+                r.mark = one.price;
+                r.value = r.qty != null ? r.qty * one.price : null;
+                if (r.value != null) {
+                  r.valueState = "ok";
+                  r.source = (r.source || "") + " \u00b7 GeckoTerminal mark";
+                  changed = true;
+                }
+              }
+            });
+          });
+          if (changed) render();
+        });
       }
       function balanceOfData(address) {
         return "0x70a08231" + address.replace(/^0x/i, "").toLowerCase().padStart(64, "0");
@@ -2013,44 +2126,49 @@
          repository failure stands recorded plainly beside it. Rows carry
          the chain display (name + chain ID) so the chain is shown on
          the row, the same as repository rows. */
-      function readWalletViaRpc(provider, address, chain, sourceLabel) {
+      function readWalletViaRpc(provider, address, chain, sourceLabel, chainHex) {
         var chainLabel = chain.display || chain.name;
         var added = [];
         var call = makeCaller(provider, chain);
         var jobs = [];
         jobs.push(
           call("eth_getBalance", [address, "latest"])
-            .then(function (hex) { return { sym: chain.native, qty: hexToNum(hex, 18), acct: "1010", ok: true }; })
-            .catch(function () { return { sym: chain.native, qty: null, acct: "1010", ok: false }; })
+            .then(function (hex) { return { sym: chain.native, qty: hexToNum(hex, 18), acct: "1010", ok: true, addr: null }; })
+            .catch(function () { return { sym: chain.native, qty: null, acct: "1010", ok: false, addr: null }; })
         );
         chain.tokens.forEach(function (t) {
           jobs.push(
             call("eth_call", [{ to: t.addr, data: balanceOfData(address) }, "latest"])
-              .then(function (hex) { return { sym: t.sym, qty: hexToNum(hex, t.dec), acct: t.acct, ok: true }; })
-              .catch(function () { return { sym: t.sym, qty: null, acct: t.acct, ok: false }; })
+              .then(function (hex) { return { sym: t.sym, qty: hexToNum(hex, t.dec), acct: t.acct, ok: true, addr: t.addr }; })
+              .catch(function () { return { sym: t.sym, qty: null, acct: t.acct, ok: false, addr: t.addr }; })
           );
         });
         return Promise.all(jobs).then(function (results) {
           var held = results.filter(function (r) { return r.ok && r.qty > 0; });
           var failed = results.filter(function (r) { return !r.ok; });
           var symbols = held.map(function (r) { return r.sym; });
+          var newRows = [];
           return fetchPrices(symbols).then(function (prices) {
             held.forEach(function (r) {
               var mark = prices[r.sym] != null ? prices[r.sym] : null;
               var value = mark != null ? r.qty * mark : null;
-              rows.push({
+              var row = {
                 id: nextId++, asset: r.sym + " — " + chainLabel, account: r.acct,
                 qty: r.qty, mark: mark, value: value,
                 valueState: value != null ? "ok" : "noprice",
-                source: sourceLabel, date: todayISO(), origin: "Wallet read"
-              });
+                source: sourceLabel, date: todayISO(), origin: "Wallet read",
+                sym: r.sym, chainHex: chainHex, tokenAddress: r.addr || null
+              };
+              rows.push(row);
+              newRows.push(row);
               added.push(r.sym);
             });
             failed.forEach(function (r) {
               rows.push({
                 id: nextId++, asset: r.sym + " — " + chainLabel, account: r.acct,
                 qty: null, mark: null, value: null, valueState: "failed",
-                source: sourceLabel, date: todayISO(), origin: "Wallet read"
+                source: sourceLabel, date: todayISO(), origin: "Wallet read",
+                sym: r.sym, chainHex: chainHex, tokenAddress: r.addr || null
               });
             });
             if (added.length) {
@@ -2061,6 +2179,7 @@
             failed.forEach(function (r) {
               addJournal(todayISO(), "Read failed — " + r.sym + " balance on " + chainLabel + " could not be read.", "Recorded as a failed read, not as zero.", null, true);
             });
+            fillGtPrices(newRows);
           });
         });
       }
@@ -2088,25 +2207,32 @@
           held.forEach(function (t) { if (t.price == null && needPrice.indexOf(t.sym) === -1) needPrice.push(t.sym); });
           return fetchPrices(needPrice).then(function (cgPrices) {
             var addedSyms = [];
+            var newRows = [];
             held.forEach(function (t) {
               var mark = t.price != null ? t.price : (cgPrices[t.sym] != null ? cgPrices[t.sym] : null);
               var value = t.usdValue != null && t.price == null && cgPrices[t.sym] == null ? t.usdValue : (mark != null && t.qty != null ? t.qty * mark : null);
               var src = repoSourceLabel;
               if (t.name && t.name.toUpperCase() !== t.sym.toUpperCase()) src = "ThirdWeb repository · " + t.name + " · " + chainLabel + " · Wallet " + shortAddr(address) + " · " + label;
               if (t.tokenAddress && !t.isNative && /^0x[0-9a-fA-F]{40}$/.test(t.tokenAddress)) src += " · " + shortAddr(t.tokenAddress);
-              rows.push({
+              var row = {
                 id: nextId++, asset: t.sym + " — " + chainLabel, account: t.isNative ? "1010" : "1020",
                 qty: t.qty, mark: mark, value: value,
                 valueState: value != null ? "ok" : "noprice",
-                source: src, date: todayISO(), origin: "Wallet read"
-              });
+                source: src, date: todayISO(), origin: "Wallet read",
+                sym: t.sym, chainHex: cfg.hex,
+                tokenAddress: (t.tokenAddress && !t.isNative && /^0x[0-9a-fA-F]{40}$/.test(t.tokenAddress)) ? t.tokenAddress : null
+              };
+              rows.push(row);
+              newRows.push(row);
               addedSyms.push(t.sym);
             });
             unread.forEach(function (t) {
               rows.push({
                 id: nextId++, asset: t.sym + " — " + chainLabel, account: t.isNative ? "1010" : "1020",
                 qty: null, mark: null, value: null, valueState: "failed",
-                source: repoSourceLabel, date: todayISO(), origin: "Wallet read"
+                source: repoSourceLabel, date: todayISO(), origin: "Wallet read",
+                sym: t.sym, chainHex: cfg.hex,
+                tokenAddress: (t.tokenAddress && !t.isNative && /^0x[0-9a-fA-F]{40}$/.test(t.tokenAddress)) ? t.tokenAddress : null
               });
             });
             if (addedSyms.length) {
@@ -2117,6 +2243,7 @@
             unread.forEach(function (t) {
               addJournal(todayISO(), "Read failed — " + t.sym + " balance on " + chainLabel + " from the ThirdWeb repository could not be read.", "Recorded as a failed read, not as zero.", null, true);
             });
+            fillGtPrices(newRows);
           });
         }).catch(function (repoErr) {
           /* This chain's repository read failed: say so plainly, record
@@ -2132,7 +2259,7 @@
             source: repoSourceLabel, date: todayISO(), origin: "Wallet read"
           });
           addJournal(todayISO(), "Read failed — ThirdWeb project token repository on " + chainLabel + " could not be read (" + detail + ").", "Recorded as a failed read, not as zero. Pair-token fallback follows.", null, true);
-          return readWalletViaRpc(fallbackProvider, address, chain, fallbackSourceLabel);
+          return readWalletViaRpc(fallbackProvider, address, chain, fallbackSourceLabel, cfg.hex);
         });
       }
 

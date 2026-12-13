@@ -687,6 +687,7 @@
         <button class="btn btn-magenta" id="connectBtn" type="button">Connect</button>
         <button class="btn btn-ghost" id="disconnectBtn" type="button" hidden>Disconnect</button>
         <button class="btn btn-ghost" id="exportBtn" type="button">Export CSV</button>
+        <a class="btn btn-ghost" href="/ledger">Ledger</a>
       </div>
     </header>
 
@@ -952,6 +953,27 @@
       function shortAddr(a) {
         if (!a || a.length < 12) return a || "";
         return a.slice(0, 6) + "…" + a.slice(-4);
+      }
+      function copyText(text, btn) {
+        function done() {
+          if (!btn) return;
+          var old = btn.textContent;
+          btn.textContent = "Copied";
+          setTimeout(function () { btn.textContent = old; }, 1600);
+        }
+        function fallback() {
+          var ta = document.createElement("textarea");
+          ta.value = text;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand("copy"); } catch (e) {}
+          document.body.removeChild(ta);
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(done).catch(function () { fallback(); done(); });
+        } else { fallback(); done(); }
       }
       function parseAmount(raw) {
         if (raw == null) return null;
@@ -1521,8 +1543,195 @@
           var anyOk = results.some(function (r) { return r.ok; });
           chainState[chainId].status = anyOk ? "read" : "failed";
           return results.map(function (r) {
+            var dec = 18;
+            if (!r.native && r.addr) {
+              chain.tokens.forEach(function (t) { if (t.addr === r.addr) dec = t.dec; });
+            }
             return { chainId: chainId, chain: chain.name, sym: r.sym, qty: r.ok ? r.qty : null,
-                     native: r.native, failed: !r.ok, addr: r.addr };
+                     native: r.native, failed: !r.ok, addr: r.addr, dec: dec };
+          });
+        });
+      }
+
+      /* Repository discovery for US stable-type holdings: the
+         configured token lists read the established contracts; a
+         stable holding at any other contract is read from the
+         ThirdWeb repository — the same read the Ledger uses — and
+         added to the visible holdings as directable, identity on
+         the contract address. A failed discovery read is stated
+         plainly, never as no holdings. */
+      function insightFetchJson(url) {
+        var ctrl = ("AbortController" in window) ? new AbortController() : null;
+        var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 12000) : null;
+        var opts = { headers: { "x-client-id": TW_CLIENT_ID } };
+        if (ctrl) opts.signal = ctrl.signal;
+        return fetch(url, opts).then(function (res) {
+          if (timer) clearTimeout(timer);
+          if (!res.ok) throw new Error("ThirdWeb repository " + res.status);
+          return res.json();
+        }).catch(function (err) {
+          if (timer) clearTimeout(timer);
+          throw err;
+        });
+      }
+      function firstDefined(obj, keys) {
+        if (!obj) return null;
+        for (var i = 0; i < keys.length; i++) {
+          if (obj[keys[i]] != null && obj[keys[i]] !== "") return obj[keys[i]];
+        }
+        return null;
+      }
+      function toNumberOrNull(v) {
+        if (v == null || v === "") return null;
+        var n = Number(v);
+        return isFinite(n) ? n : null;
+      }
+      function parseRepositoryBalance(item, decimals) {
+        var formatted = firstDefined(item, ["balance_formatted", "balanceFormatted", "formatted_balance"]);
+        if (formatted != null) {
+          var fn = toNumberOrNull(formatted);
+          if (fn != null) return fn;
+        }
+        var raw = firstDefined(item, ["balance", "token_balance", "tokenBalance", "amount"]);
+        if (raw == null) return null;
+        var s = String(raw).trim();
+        if (!s) return null;
+        if (/[.eE]/.test(s)) return toNumberOrNull(s);
+        var dec = decimals != null ? decimals : 18;
+        try {
+          return Number(BigInt(s)) / Math.pow(10, dec);
+        } catch (e) {
+          return toNumberOrNull(s);
+        }
+      }
+      function normalizeRepositoryToken(item, nativeSym) {
+        if (!item || typeof item !== "object") return null;
+        nativeSym = nativeSym || "ETH";
+        var meta = item.metadata && typeof item.metadata === "object" ? item.metadata : {};
+        var tokenAddress = String(firstDefined(item, ["token_address", "tokenAddress", "contract_address", "contractAddress", "address"]) || "");
+        var decimals = toNumberOrNull(firstDefined(meta, ["decimals"]) != null ? firstDefined(meta, ["decimals"]) : firstDefined(item, ["decimals", "token_decimals"]));
+        var sym = String(firstDefined(meta, ["symbol"]) || firstDefined(item, ["symbol", "token_symbol", "tokenSymbol"]) || "").trim();
+        var name = String(firstDefined(meta, ["name"]) || firstDefined(item, ["name", "token_name", "tokenName"]) || "").trim();
+        var addrLc = tokenAddress.toLowerCase();
+        var isNative = addrLc === "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" || addrLc === "0x0000000000000000000000000000000000000000" || (!tokenAddress && (sym === nativeSym || sym === "ETH" || sym === "BNB" || sym === "Ether"));
+        if (isNative && !sym) sym = nativeSym;
+        if (!sym) sym = name || "Token";
+        var qty = parseRepositoryBalance(item, decimals != null ? decimals : (isNative ? 18 : decimals));
+        var price = toNumberOrNull(firstDefined(item, ["token_price", "tokenPrice", "price_usd", "priceUsd", "priceUSD", "price"]) != null
+          ? firstDefined(item, ["token_price", "tokenPrice", "price_usd", "priceUsd", "priceUSD", "price"])
+          : firstDefined(meta, ["price", "price_usd"]));
+        var usdValue = toNumberOrNull(firstDefined(item, ["usd_value", "usdValue", "value_usd", "valueUsd", "total_value"]));
+        if (price == null && usdValue != null && qty != null && qty > 0) price = usdValue / qty;
+        return { sym: sym, name: name, qty: qty, price: price, usdValue: usdValue, tokenAddress: tokenAddress, isNative: isNative, decimals: decimals };
+      }
+      function repositoryDataArray(json) {
+        if (!json) return null;
+        if (Array.isArray(json)) return json;
+        if (Array.isArray(json.data)) return json.data;
+        if (Array.isArray(json.result)) return json.result;
+        if (json.data && Array.isArray(json.data.tokens)) return json.data.tokens;
+        return null;
+      }
+      function fetchRepositoryHoldings(address, chainNum, nativeSym) {
+        chainNum = chainNum != null ? chainNum : 1;
+        nativeSym = nativeSym || (chainNum === 56 ? "BNB" : "ETH");
+        var primary = "https://" + chainNum + ".insight.thirdweb.com/v1/tokens?chain=" + chainNum + "&metadata=true&include_native=true&limit=250&owner_address=" + encodeURIComponent(address);
+        return insightFetchJson(primary).then(function (json) {
+          var arr = repositoryDataArray(json);
+          if (!arr) throw new Error("ThirdWeb repository returned no token list");
+          return arr;
+        }).catch(function () {
+          var fallbackUrl = "https://" + chainNum + ".insight.thirdweb.com/v1/tokens/erc20/" + encodeURIComponent(address) + "?chain=" + chainNum + "&metadata=true";
+          return insightFetchJson(fallbackUrl).then(function (json) {
+            var arr = repositoryDataArray(json);
+            if (!arr) throw new Error("ThirdWeb repository returned no token list");
+            return arr;
+          });
+        }).then(function (arr) {
+          var out = [], seen = {};
+          arr.forEach(function (item) {
+            var t = normalizeRepositoryToken(item, nativeSym);
+            if (!t) return;
+            var key = (t.tokenAddress ? t.tokenAddress.toLowerCase() : "") + "|" + t.sym.toUpperCase();
+            if (seen[key]) return;
+            seen[key] = true;
+            out.push(t);
+          });
+          return out;
+        });
+      }
+      var discoveryRun = 0;
+      function discoverStableHoldings(address) {
+        var run = ++discoveryRun;
+        var cfgs = [
+          { hex: "0x1", num: 1 }, { hex: "0x38", num: 56 },
+          { hex: "0x2105", num: 8453 }, { hex: "0x89", num: 137 }
+        ];
+        var found = [], failures = [];
+        return Promise.all(cfgs.map(function (cfg) {
+          return fetchRepositoryHoldings(address, cfg.num, CHAINS[cfg.hex].native).then(function (list) {
+            list.forEach(function (t) {
+              if (t.isNative || t.qty == null || t.qty <= 0) return;
+              if (STABLE_LIST.indexOf(t.sym) === -1) return;
+              if (!t.tokenAddress || !/^0x[0-9a-fA-F]{40}$/.test(t.tokenAddress)) return;
+              var known = holdings.some(function (h) {
+                return h.chainId === cfg.hex && h.addr && h.addr.toLowerCase() === t.tokenAddress.toLowerCase();
+              });
+              if (known) return;
+              found.push({ cfg: cfg, t: t });
+            });
+          }).catch(function () { failures.push(cfg); });
+        })).then(function () {
+          if (run !== discoveryRun) return;
+          if (!connection || connection.address !== address) return;
+          var priceJobs = found.filter(function (f) { return f.t.price == null; }).map(function (f) {
+            var net = GT_NET[f.cfg.hex];
+            if (!net) return Promise.resolve(null);
+            return gtFetch("https://api.geckoterminal.com/api/v2/simple/networks/" + net + "/token_price/" + f.t.tokenAddress.toLowerCase())
+              .then(function (j) {
+                var prices = j && j.data && j.data.attributes ? j.data.attributes.token_prices : null;
+                var raw = prices ? prices[f.t.tokenAddress.toLowerCase()] : null;
+                var n = raw != null ? Number(raw) : null;
+                return (n != null && isFinite(n) && n > 0) ? n : null;
+              })
+              .catch(function () { return null; });
+          });
+          return Promise.all(priceJobs).then(function (gtPrices) {
+            if (run !== discoveryRun) return;
+            if (!connection || connection.address !== address) return;
+            var pi = 0, added = 0;
+            found.forEach(function (f) {
+              var mark = f.t.price;
+              if (mark == null) mark = gtPrices[pi++];
+              var exists = holdings.some(function (h) {
+                return h.chainId === f.cfg.hex && h.addr && h.addr.toLowerCase() === f.t.tokenAddress.toLowerCase();
+              });
+              if (exists) return;
+              holdings.push({
+                chainId: f.cfg.hex, chain: CHAINS[f.cfg.hex].name, sym: f.t.sym,
+                qty: f.t.qty, mark: mark, value: mark != null ? f.t.qty * mark : null,
+                state: mark != null ? "ok" : "noprice", twMark: null, twState: "none",
+                native: false, addr: f.t.tokenAddress, dec: f.t.decimals,
+                discovered: true, name: f.t.name || ""
+              });
+              added++;
+            });
+            if (added) {
+              CHAIN_IDS.forEach(function (id) {
+                var v = 0, has = false;
+                holdings.forEach(function (h) { if (h.chainId === id && h.value != null) { v += h.value; has = true; } });
+                if (has) chainState[id].value = v;
+              });
+              addJournal(todayISO(), "Stable holdings discovered \u2014 " + shortAddr(address),
+                added + (added === 1 ? " US stable-type holding" : " US stable-type holdings") +
+                " read from the ThirdWeb repository and added to the visible holdings as directable, identity on the contract address.",
+                null, false);
+            }
+            failures.forEach(function (cfg) {
+              addJournal(todayISO(), "Read failed \u2014 ThirdWeb repository discovery on " + CHAINS[cfg.hex].name + " could not be read.",
+                "Recorded as a failed read, not as no holdings.", null, true);
+            });
+            if (added || failures.length) render();
           });
         });
       }
@@ -1603,7 +1812,7 @@
               var out = [];
               flat.forEach(function (r) {
                 if (r.failed) {
-                  out.push({ chainId: r.chainId, chain: r.chain, sym: r.sym, qty: null, mark: null, value: null, state: "failed", twMark: null, twState: "none", native: r.native });
+                  out.push({ chainId: r.chainId, chain: r.chain, sym: r.sym, qty: null, mark: null, value: null, state: "failed", twMark: null, twState: "none", native: r.native, addr: r.addr || null, dec: r.dec != null ? r.dec : null });
                 } else if (r.qty > 0) {
                   var mark = null, state = "noprice", twMark = null, twState = "none";
                   if (GT_SYMS[r.sym]) {
@@ -1618,7 +1827,8 @@
                   }
                   out.push({ chainId: r.chainId, chain: r.chain, sym: r.sym, qty: r.qty, mark: mark,
                              value: mark != null ? r.qty * mark : null,
-                             state: state, twMark: twMark, twState: twState, native: r.native });
+                             state: state, twMark: twMark, twState: twState, native: r.native,
+                             addr: r.addr || null, dec: r.dec != null ? r.dec : null });
                 }
               });
               holdings = out;
@@ -1687,6 +1897,7 @@
                 (twFailedCount ? " " + twFailedCount + " ThirdWeb " + (twFailedCount === 1 ? " price" : " prices") + " could not be read and recorded as failed, not zero." : ""),
                 totalValue(), failedCount > 0 || priceFailedCount > 0 || twFailedCount > 0);
               render();
+              discoverStableHoldings(address);
             });
           });
       }
@@ -1733,9 +1944,34 @@
         if (!slug || !reg || !reg.addr) return null;
         return "https://thirdweb.com/" + slug + "/" + reg.addr;
       }
+      function renderDiscoveredDetail(tv) {
+        var el = $("holdDetail");
+        var row = null;
+        holdings.forEach(function (h) {
+          if (h.discovered && h.chainId === holdSel.disc.chainId &&
+              h.addr && h.addr.toLowerCase() === holdSel.disc.addr.toLowerCase()) row = h;
+        });
+        if (!row) { holdSel.disc = null; return false; }
+        var chain = CHAINS[row.chainId];
+        var tLogo = tokenLogoSrc(row.chainId, row.sym);
+        var head = '<div class="hold-asset">' + (tLogo ? logoImgHTML(tLogo, "logo-lg") : markHTML(TOKEN_MARKS[row.sym])) + esc(row.sym) +
+          '<span class="sub">' + (CHAIN_LOGOS[row.chainId] ? logoImgHTML(CHAIN_LOGOS[row.chainId], "logo-sm") : markHTML(CHAIN_MARKS[row.chainId])) + esc(chain.name) +
+          ' \u00b7 ' + esc(row.addr) + ' <button class="icon-btn" type="button" data-copy="' + esc(row.addr) + '">Copy address</button></span></div>';
+        var markHtml = row.mark != null ? fmtMark(row.mark) : '<span class="val-none">Price unavailable</span>';
+        var valHtml = row.value != null ? fmtMoney(row.value) : '<span class="val-none">Price unavailable</span>';
+        el.innerHTML = head +
+          '<div class="hold-grid">' +
+          '<div class="hold-cell"><div class="hc-label">Quantity</div><div class="hc-num">' + fmtQty(row.qty) + '</div></div>' +
+          '<div class="hold-cell"><div class="hc-label">Mark</div><div class="hc-num">' + markHtml + '</div></div>' +
+          '<div class="hold-cell"><div class="hc-label">Value</div><div class="hc-num">' + valHtml + '</div></div></div>' +
+          '<div class="hold-note">Total wallet value, all networks read: ' + (tv != null ? fmtMoney(tv) : "\u2014") + '</div>' +
+          '<div class="hold-note">US stable-type holding read from the ThirdWeb repository, held at this contract and added to the visible holdings as directable. Identity stands on the contract address, not the name.</div>';
+        return true;
+      }
       function renderHoldDetail(tv) {
         var el = $("holdDetail");
         if (!el) return;
+        if (holdSel.disc && renderDiscoveredDetail(tv)) return;
         var chainId = holdSel.chainId, sym = holdSel.sym;
         var chain = CHAINS[chainId];
         var reg = STABLE_REGISTRY[chainId] ? STABLE_REGISTRY[chainId][sym] : null;
@@ -1744,7 +1980,7 @@
         var tLogo = tokenLogoSrc(chainId, sym);
         var head = '<div class="hold-asset">' + (tLogo ? logoImgHTML(tLogo, "logo-lg") : markHTML(TOKEN_MARKS[sym])) + esc(sym) +
           '<span class="sub">' + (CHAIN_LOGOS[chainId] ? logoImgHTML(CHAIN_LOGOS[chainId], "logo-sm") : markHTML(CHAIN_MARKS[chainId])) + esc(netLabel) +
-          (reg ? ' · ' + entries.map(function (entry) { return esc(entry.addr); }).join(' · ') : '') + '</span></div>';
+          (reg ? ' · ' + entries.map(function (entry) { return esc(entry.addr) + ' <button class="icon-btn" type="button" data-copy="' + esc(entry.addr) + '">Copy address</button>'; }).join(' · ') : '') + '</span></div>';
         /* ThirdWeb links are built only from established addresses:
            one per address the pair carries, in registry order. */
         var twLinks = entries.map(function (entry) {
@@ -1909,14 +2145,24 @@
           }).join("");
           netSel.value = holdSel.chainId;
         }
-        if (tokSel && !tokSel.options.length) {
-          tokSel.innerHTML = STABLE_LIST.map(function (s) {
-            return '<option value="' + esc(s) + '">' + esc(s) + '</option>';
-          }).join("");
-          tokSel.value = holdSel.sym;
+        if (tokSel) {
+          var disc = holdings.filter(function (h) { return h.discovered; });
+          var sig = disc.map(function (h) { return h.chainId + "|" + h.addr.toLowerCase(); }).join(",");
+          if (tokSel.getAttribute("data-sig") !== sig) {
+            tokSel.setAttribute("data-sig", sig);
+            tokSel.innerHTML = STABLE_LIST.map(function (s) {
+              return '<option value="' + esc(s) + '">' + esc(s) + '</option>';
+            }).join("") + disc.map(function (h) {
+              var v = "disc|" + h.chainId + "|" + h.addr + "|" + h.sym;
+              return '<option value="' + esc(v) + '">' + esc(h.sym) + " \u00b7 " + esc(shortAddr(h.addr)) + " (" + esc(h.chain) + ")</option>";
+            }).join("");
+          }
+          var wanted = holdSel.disc ? "disc|" + holdSel.disc.chainId + "|" + holdSel.disc.addr + "|" + holdSel.disc.sym : holdSel.sym;
+          tokSel.value = wanted;
+          if (tokSel.value !== wanted) { holdSel.disc = null; tokSel.value = holdSel.sym; }
         }
-        if (netSel) holdSel.chainId = netSel.value || holdSel.chainId;
-        if (tokSel) holdSel.sym = tokSel.value || holdSel.sym;
+        if (netSel && !holdSel.disc) holdSel.chainId = netSel.value || holdSel.chainId;
+        if (tokSel && tokSel.value && tokSel.value.indexOf("disc|") !== 0) holdSel.sym = tokSel.value;
         var tag = $("holdingsTag");
         if (connection && lastRead) {
           tag.hidden = false;
@@ -2021,13 +2267,30 @@
          a new balance read and never invents one. */
       $("netSelect").addEventListener("change", function () {
         holdSel.chainId = $("netSelect").value;
+        if (holdSel.disc && holdSel.disc.chainId !== holdSel.chainId) holdSel.disc = null;
         render();
         syncMarketToSelection();
       });
       $("tokenSelect").addEventListener("change", function () {
-        holdSel.sym = $("tokenSelect").value;
+        var v = $("tokenSelect").value;
+        if (v && v.indexOf("disc|") === 0) {
+          var parts = v.split("|");
+          holdSel.disc = { chainId: parts[1], addr: parts[2], sym: parts[3] };
+          holdSel.chainId = parts[1];
+          holdSel.sym = parts[3];
+          var ns = $("netSelect");
+          if (ns) ns.value = parts[1];
+        } else {
+          holdSel.disc = null;
+          holdSel.sym = v;
+        }
         render();
         syncMarketToSelection();
+      });
+      $("holdDetail").addEventListener("click", function (ev) {
+        var btn = ev.target.closest ? ev.target.closest("button[data-copy]") : null;
+        if (!btn) return;
+        copyText(btn.getAttribute("data-copy"), btn);
       });
       /* Where the selected pair is one the Market panel already
          charts (an established GeckoTerminal feed for that token
